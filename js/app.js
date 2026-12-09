@@ -1090,7 +1090,18 @@
   }
   function resultTxt(r) { return r === 'win' ? 'Sieg' : r === 'loss' ? 'Niederlage' : (r || ''); }
   function dateTxt(d) { return d ? new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : ''; }
-  function nice(ic) { return String(ic || '').replace(/^(building_|upgrade_)/, '').replace(/_/g, ' '); }
+  var NICE = [
+    [/^ram(_\d)?$/, 'Rammbock'], [/^siege_tower/, 'Belagerungsturm'], [/^tree_fell_rate/, 'Schneller Bäume fällen'],
+    [/^wood_gather_(\d)/, 'Holz-Upgrade $1'], [/^gold_gather_(\d)/, 'Gold-Upgrade $1'], [/^stone_gather_(\d)/, 'Stein-Upgrade $1'],
+    [/^food_gather_(\d)|^farm_gather_(\d)/, 'Essen-Upgrade'], [/^hunt/, 'Jagd-Upgrade'], [/^wheelbarrow/, 'Schubkarre'],
+    [/^ranged_damage/, 'Fernkampf-Schaden'], [/^ranged_armor/, 'Fernkampf-Rüstung'], [/^melee_damage/, 'Nahkampf-Schaden'], [/^melee_armor/, 'Nahkampf-Rüstung'],
+    [/landmark_?(.*)/, 'Wahrzeichen $1']
+  ];
+  function nice(ic) {
+    var x = String(ic || '').replace(/^(building_|upgrade_|unit_)/, '');
+    for (var i = 0; i < NICE.length; i++) if (NICE[i][0].test(x)) return x.replace(NICE[i][0], NICE[i][1]).replace(/_/g, ' ').trim();
+    return x.replace(/_/g, ' ');
+  }
   function tf(v) { return v == null ? '–' : G.fmt(v); }
 
   function tabsHtml(active) {
@@ -1211,7 +1222,7 @@
     // Ablauf
     var d = m.data || {}, ev = [];
     (d.bo || []).forEach(function (b) {
-      if (/villager|scout/.test(b.ic) || b.ty === 'Animal') return;
+      if (/villager|scout|age_display/.test(b.ic) || b.ty === 'Animal' || b.ty === 'Age') return;
       var t0 = (b.t || []).filter(function (x) { return x > 0; });
       if (!t0.length) return;
       var nm = itemNameFromBO(b, civ);
@@ -1380,7 +1391,12 @@
       };
       if ($('bmcopy')) $('bmcopy').onclick = function () {
         var t = bookmarkletCode(key);
-        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Code kopiert ✔'); }, function () { prompt('Code kopieren:', t); });
+        var show = function () {
+          var ta = $('bmtxt');
+          if (!ta) { container.insertAdjacentHTML('beforeend', '<textarea id="bmtxt" readonly style="min-height:90px;margin-top:8px"></textarea><div class="hint">Automatisches Kopieren ging nicht – Text antippen, „Alles auswählen“ und kopieren.</div>'); ta = $('bmtxt'); }
+          ta.value = t; ta.focus(); ta.select();
+        };
+        try { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Code kopiert ✔'); }, show); } catch (e) { show(); }
       };
       if ($('bmreset')) $('bmreset').onclick = function () {
         if (!confirm('Neuen Code erzeugen? Das alte Lesezeichen funktioniert dann nicht mehr.')) return;
