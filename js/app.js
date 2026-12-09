@@ -277,6 +277,7 @@
         : '<button class="icon-btn" data-go="#/kopie/' + b.id + '" aria-label="Kopieren">' + ic('copy') + '</button>');
     var h = topbar(b.title, G.civName(b.civ) + ' · von ' + ownerName(b), backBtn(), right);
     h += '<div class="wrap">';
+    h += '<div id="hero"></div><div id="nextUp"></div>';
     var rules = (d.rules || []).filter(Boolean);
     if (rules.length || b.goal) {
       h += '<div class="rules">' + rules.map(function (t, i) {
@@ -286,6 +287,7 @@
     h += '<div class="legend"><span><span class="chip f">E</span>Essen</span><span><span class="chip w">H</span>Holz</span><span><span class="chip g">G</span>Gold</span>' +
       (stone ? '<span><span class="chip s">S</span>Stein</span>' : '') + '<span>Zeile antippen = abhaken · ▶ startet die Runde</span></div>';
 
+    h += '<div class="civ-head">Alle Schritte</div>';
     if (!rows.length || !rows[0].section) h += '<div class="sec-head">' + ic('moon') + '<b>Dunkle Zeit</b></div>';
     rows.forEach(function (r) {
       if (r.section) { h += '<div class="sec-head">' + ic(/angriff|push|attack/i.test(r.step.text) ? 'swords' : r.age > 1 ? 'up' : 'moon') + '<b>' + esc(r.step.text) + '</b></div>'; return; }
@@ -327,6 +329,7 @@
         if (dn) n++; else if (!nextEl) nextEl = el;
       });
       if (nextEl) nextEl.classList.add('next');
+      drawHero();
       $('pt').textContent = n + ' von ' + calc.count + ' Schritten' + (n === calc.count && n ? ' – fertig 💪' : '');
       $('pb').style.width = (calc.count ? n / calc.count * 100 : 0) + '%';
       if (scroll && nextEl && settings().autoscroll) {
@@ -336,18 +339,84 @@
       }
       tick();
     }
+    function toggle(k, fromHero) {
+      if (st.done[k] != null) delete st.done[k];
+      else st.done[k] = (st.start || st.acc) ? Math.round(elapsed()) : -1;
+      saveSt();
+      if (navigator.vibrate) navigator.vibrate(fromHero ? 25 : 12);
+      var nowDone = st.done[k] != null;
+      refresh(nowDone && !fromHero);
+      if (nowDone && settings().tts && settings().ttsNext) { var nx = nextRow(); if (nx) say('Als nächstes: ' + G.speechText(nx)); }
+    }
     stepEls.forEach(function (el) {
-      el.addEventListener('click', function () {
-        var k = el.dataset.n;
-        if (st.done[k] != null) delete st.done[k];
-        else st.done[k] = (st.start || st.acc) ? Math.round(elapsed()) : -1;
-        saveSt();
-        if (navigator.vibrate) navigator.vibrate(12);
-        var nowDone = st.done[k] != null;
-        refresh(nowDone);
-        if (nowDone && settings().tts && settings().ttsNext) { var nx = nextRow(); if (nx) say('Als nächstes: ' + G.speechText(nx)); }
-      });
+      el.addEventListener('click', function () { toggle(el.dataset.n, false); });
     });
+
+    // ---------- große Karte „Jetzt“ ----------
+    var RCOL = { food: ['#3a1e1e', '#f07272'], wood: ['#1d3320', '#5ac85a'], gold: ['#3a2c12', '#f0a81c'], stone: ['#2c2c34', '#b9b9c8'] };
+    function heroTitle(r) {
+      var s = r.step;
+      if (s.type === 'vills' && !s.from) return s.item ? r.label + ' ' + r.main.replace(/^Baut /, 'baut ').replace(/^\d+ bauen /, 'bauen ') : r.label + ' → ' + r.main;
+      return r.main;
+    }
+    function bigIcon(r, small) {
+      var cls = 'hero-ic' + (small ? ' sm' : '');
+      if (r.item && r.item.i) return '<div class="' + cls + '"><img alt="" src="' + G.icon(r.item) + '" onerror="this.remove()"></div>';
+      var s = r.step, col = s.type === 'vills' ? RCOL[s.to] || RCOL.wood : ['#2d3a4f', '#9cc4ff'];
+      return '<div class="' + cls + '" style="background:' + col[0] + ';color:' + col[1] + '">' +
+        ic(s.type === 'vills' ? 'user' : s.type === 'age' ? 'up' : 'info') + '</div>';
+    }
+    function lastDone() {
+      var best = null;
+      Object.keys(st.done).forEach(function (k) { if (best == null || +k > best) best = +k; });
+      return best;
+    }
+    function drawHero() {
+      var r = nextRow(), hero = $('hero');
+      if (!r) {
+        hero.innerHTML = '<div class="hero done-all"><div class="hero-main">Build fertig 💪</div>' +
+          '<div class="hero-note">Tipp unten auf „Fertig“, dann bekommst du die Auswertung.</div>' +
+          (lastDone() != null ? '<div class="hero-btns"><button class="btn" id="hUndo">↶ Rückgängig</button></div>' : '') + '</div>';
+        $('nextUp').innerHTML = '';
+        if ($('hUndo')) $('hUndo').onclick = function () { toggle(String(lastDone()), true); };
+        return;
+      }
+      var d = r.dist, h2 = '<div class="hero"><div class="hero-top"><span class="hero-badge" id="hBadge"></span>' +
+        (elapsed() === 0 && !st.start ? '<button class="hero-start" id="hStart">▶ Spiel starten</button>' : '') +
+        '<span class="hero-when">' + (r.t != null ? 'geplant ~' + G.fmt(r.t) : r.ideal != null ? 'ideal ~' + G.fmt(r.ideal) : 'ohne feste Zeit') + '</span></div>' +
+        '<div class="hero-body">' + bigIcon(r) + '<div style="min-width:0"><div class="hero-main">' + esc(heroTitle(r)) + '</div>' +
+        (r.note ? '<div class="hero-note">' + esc(r.note) + '</div>' : '') + '</div></div>' +
+        (settings().tts && G.speechText(r) !== heroTitle(r) && G.speechText(r) !== r.main ? '<div class="hero-say">' + ic('sound') + '<span>' + esc(G.speechText(r)) + '</span></div>' : '') +
+        '<div class="hero-btns">' + (lastDone() != null ? '<button class="btn" id="hUndo" aria-label="Rückgängig">↶</button>' : '') +
+        '<button class="hero-ok" id="hOk">Erledigt ✓</button></div></div>';
+      h2 += '<div class="res-tiles">' + ['food', 'wood', 'gold'].concat(stone ? ['stone'] : []).map(function (k, i) {
+        return '<div class="rtile ' + k + '"><b>' + d[i] + '</b><span>' + G.RES_DE[k] + '</span></div>';
+      }).join('') + '</div>';
+      hero.innerHTML = h2;
+      $('hOk').onclick = function () { toggle(String(r.n), true); };
+      if ($('hStart')) $('hStart').onclick = function () { $('tPlay').click(); drawHero(); };
+      if ($('hUndo')) $('hUndo').onclick = function () { toggle(String(lastDone()), true); };
+      // Danach
+      var nx = [], i;
+      for (i = r.n + 1; i < calc.count && nx.length < 2; i++) if (st.done[i] == null) nx.push(byN[i]);
+      $('nextUp').innerHTML = nx.length ? '<div class="lb-small">Danach</div>' + nx.map(function (x) {
+        return '<div class="next-row">' + bigIcon(x, true) + '<div style="flex:1;min-width:0"><div>' + esc(heroTitle(x)) + '</div>' +
+          '<div class="hero-note">' + esc(x.t != null ? '~' + G.fmt(x.t) : (x.note || '')) + '</div></div></div>';
+      }).join('') : '';
+      heroBadge();
+    }
+    function heroBadge() {
+      var b = $('hBadge'); if (!b) return;
+      var r = nextRow(), sec = elapsed();
+      if (!r) return;
+      var cls = 'now', txt = 'Bereit';
+      if (sec > 0 && r.target != null) {
+        if (sec > r.target + 45) { cls = 'late'; txt = 'Spät · +' + G.fmt(sec - r.target); }
+        else if (sec >= r.target - 15) { cls = 'now'; txt = 'Jetzt'; }
+        else { cls = 'soon'; txt = 'In ' + G.fmt(r.target - sec); }
+      } else if (sec > 0) txt = 'Jetzt';
+      b.className = 'hero-badge ' + cls; b.textContent = txt;
+    }
 
     function tick() {
       var sec = elapsed(), running = !!st.start, active = sec > 0;
@@ -355,6 +424,7 @@
       $('timer').classList.toggle('run', running);
       $('tPlay').innerHTML = ic(running ? 'pause' : 'play');
       $('endBtn').hidden = !active;
+      heroBadge();
       stepEls.forEach(function (el) {
         var r = byN[el.dataset.n], old = el.querySelector('.due');
         if (old) old.remove();
@@ -408,6 +478,7 @@
       var s = settings(); s.tts = !s.tts; store.set('settings', s);
       $('ttsBtn').textContent = s.tts ? '🔊 Ansage an' : '🔇 Ansage aus';
       if (s.tts) say('Ansage an');
+      drawHero();
     };
     $('endBtn').onclick = function () {
       if (st.start) { st.acc = elapsed(); st.start = null; saveSt(); tick(); }
