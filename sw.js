@@ -1,7 +1,7 @@
 // Offline-Speicher. Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const VERSION = 'bo-v7';
+const VERSION = 'bo-v8';
 const SHELL = ['./', 'index.html', 'style.css', 'js/api.js', 'js/game.js', 'js/app.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'data/civs.json'];
+  'icons/viking-192.png', 'icons/viking-512.png', 'icons/viking-apple-180.png', 'data/civs.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
