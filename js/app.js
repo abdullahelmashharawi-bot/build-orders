@@ -168,7 +168,7 @@
   var homeFilter = 'alle', homeSearch = '';
   function viewHome() {
     var h = topbar('Build Orders', me ? 'Hallo ' + me.name : '', '',
-      '<button class="icon-btn" data-go="#/runden" aria-label="Meine Runden">' + ic('chart') + '</button>' +
+      '<button class="icon-btn" data-go="#/fortschritt" aria-label="Meine Spiele und Fortschritt">' + ic('chart') + '</button>' +
       '<button class="icon-btn" data-go="#/einstellungen" aria-label="Einstellungen">' + ic('gear') + '</button>' +
       '<button class="icon-btn" data-go="#/neu" aria-label="Build erstellen">' + ic('plus') + '</button>');
     h += '<div class="wrap"><input type="text" class="search" id="q" placeholder="Suchen…" value="' + esc(homeSearch) + '">' +
@@ -976,9 +976,9 @@
   // ------------------------------------------------------------------
   var showAllRuns = false;
   function viewRuns(buildId) {
-    var h = topbar(buildId ? 'Runden zu diesem Build' : 'Meine Runden', '', backBtn(buildId ? '#/b/' + buildId : '#/'),
+    var h = topbar(buildId ? 'Runden zu diesem Build' : 'Abhak-Runden', '', backBtn(buildId ? '#/b/' + buildId : '#/'),
       '');
-    h += '<div class="wrap">' + (me && me.is_host ? '<div class="filters"><button class="fchip' + (!showAllRuns ? ' on' : '') + '" data-a="0">Meine</button>' +
+    h += '<div class="wrap">' + (buildId ? '' : tabsHtml('r')) + (me && me.is_host ? '<div class="filters" style="margin-top:10px"><button class="fchip' + (!showAllRuns ? ' on' : '') + '" data-a="0">Meine</button>' +
       '<button class="fchip' + (showAllRuns ? ' on' : '') + '" data-a="1">Alle Spieler</button></div>' : '') +
       '<div id="rl"><div class="loading">Lade…</div></div></div>';
     app.innerHTML = h;
@@ -1010,6 +1010,7 @@
     h += '<div class="panel"><h3>Profil</h3><label class="field"><span>Dein Name</span><input type="text" id="pname" maxlength="40" value="' + esc(me ? me.name : '') + '"></label>' +
       '<div class="hint" style="margin-top:6px">' + esc(A.user && A.user.email || '') + (me && me.is_host ? ' · <b>Host</b>' : '') + '</div>' +
       '<div class="btn-row"><button class="btn small" id="saveName">Name speichern</button><button class="btn small danger" id="logout">Abmelden</button></div></div>';
+    h += '<div class="panel"><h3>AoE4-Account</h3><div id="aoeSec"></div></div>';
     h += '<div class="panel"><h3>Sprachansage</h3>' +
       '<label class="switch">Ansage zur richtigen Spielzeit<input type="checkbox" id="sTts"' + (s.tts ? ' checked' : '') + '></label>' +
       '<label class="switch">Nach dem Abhaken den nächsten Schritt ansagen<input type="checkbox" id="sNext"' + (s.ttsNext ? ' checked' : '') + '></label>' +
@@ -1034,6 +1035,7 @@
     $('sAuto').onchange = function (e) { setS('autoscroll', e.target.checked); };
     $('sWake').onchange = function (e) { setS('wake', e.target.checked); };
     $('test').onclick = function () { say('Drei Vills auf Holz. Dann Haus bauen.'); };
+    settingsAoeSection($('aoeSec'));
     $('saveName').onclick = function () {
       var n = $('pname').value.trim(); if (!n) return;
       A.setName(n).then(function () { me.name = n; store.set('me', me); toast('Gespeichert ✔'); }).catch(function (e) { toast(e.message); });
@@ -1060,6 +1062,334 @@
   }
 
   // ------------------------------------------------------------------
+  //  Echte Spiele (von AoE4 World): Lesezeichen, Liste, Auswertung, Fortschritt
+  // ------------------------------------------------------------------
+  function bookmarkletCode(key) {
+    var code = "(async()=>{const K='" + key + "',U='" + A.FN_URL + "';" +
+      "const b=document.createElement('div');b.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);background:#1b2533;color:#fff;border:2px solid #6aa9ff;border-radius:12px;padding:12px 16px;font:15px sans-serif;max-width:90vw';document.body.appendChild(b);" +
+      "const say=t=>b.textContent=t;const post=x=>fetch(U,{method:'POST',headers:{'Content-Type':'application/json','x-upload-key':K},body:JSON.stringify(x)}).then(r=>r.json());" +
+      "try{if(location.hostname.indexOf('aoe4world.com')<0)throw new Error('Bitte zuerst aoe4world.com öffnen (dein Profil oder ein Spiel).');" +
+      "const m=location.pathname.match(/\\/players\\/(\\d+)[^/]*(?:\\/games\\/(\\d+))?/);if(!m)throw new Error('Bitte dein Profil oder ein Spiel bei AoE4 World öffnen.');" +
+      "const pid=+m[1];let ids;if(m[2])ids=[+m[2]];else{say('Suche neue Spiele…');const l=await fetch('/api/v0/players/'+pid+'/games?limit=10').then(r=>r.json());ids=(l.games||[]).filter(g=>!g.ongoing&&g.duration).map(g=>g.game_id);}" +
+      "const c=await post({check:{profile_id:pid,game_ids:ids}});if(c.error)throw new Error(c.error);" +
+      "if(!c.missing.length){say('✔ Alles schon in der App.');}else{let ok=0,last='';for(let i=0;i<c.missing.length;i++){const id=c.missing[i];say('Lade Spiel '+(i+1)+' von '+c.missing.length+'…');" +
+      "const s=await fetch('/players/'+pid+'/games/'+id+'/summary?camelize=true').then(r=>r.ok?r.json():null);if(s){const r=await post({submit:{profile_id:pid,game_id:id,summary:s}});if(r.ok){ok++;last=r.message}else last=r.error||''}" +
+      "if(i<c.missing.length-1)await new Promise(r=>setTimeout(r,1500));}say('✔ '+ok+' Spiel(e) an die App geschickt. '+(c.missing.length===1?last:''));}" +
+      "}catch(e){say('⚠ '+e.message)}setTimeout(()=>b.remove(),7000);})();";
+    return 'javascript:' + encodeURIComponent(code);
+  }
+
+  var civBySummaryId = {};
+  function civSlug(summaryCiv) {
+    if (!summaryCiv) return null;
+    if (civBySummaryId[summaryCiv]) return civBySummaryId[summaryCiv];
+    return null;
+  }
+  function loadCivMap() {
+    return G.loadCivs().then(function (cs) { cs.forEach(function (c) { civBySummaryId[c.id] = c.slug; civBySummaryId[c.slug] = c.slug; }); return cs; });
+  }
+  function resultTxt(r) { return r === 'win' ? 'Sieg' : r === 'loss' ? 'Niederlage' : (r || ''); }
+  function dateTxt(d) { return d ? new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : ''; }
+  function nice(ic) { return String(ic || '').replace(/^(building_|upgrade_)/, '').replace(/_/g, ' '); }
+  function tf(v) { return v == null ? '–' : G.fmt(v); }
+
+  function tabsHtml(active) {
+    return '<div class="tabs" style="margin-top:4px">' +
+      '<button data-go="#/fortschritt" class="' + (active === 'f' ? 'on' : '') + '">Wo hakt\'s?</button>' +
+      '<button data-go="#/spiele" class="' + (active === 's' ? 'on' : '') + '">Spiele</button>' +
+      '<button data-go="#/runden" class="' + (active === 'r' ? 'on' : '') + '">Abhak-Runden</button></div>';
+  }
+
+  // Hinweis, wenn noch nichts verknüpft / importiert ist
+  function setupHint(link) {
+    if (!link) return '<div class="panel"><h3>AoE4-Account verknüpfen</h3><div class="hint">Damit die App deine echten Spiele auswerten kann, verknüpfe zuerst deinen Spielernamen.</div>' +
+      '<div class="btn-row"><button class="btn primary" data-go="#/einstellungen">Zu den Einstellungen</button></div></div>';
+    return '<div class="panel"><h3>Spiele an die App senden</h3><div class="hint">Nach dem Spielen: dein Profil bei AoE4 World öffnen und auf das Lesezeichen <b>„AoE4 → App“</b> tippen. Neue Spiele werden dann geholt und ausgewertet.</div>' +
+      '<div class="btn-row"><a class="btn primary" href="https://aoe4world.com/players/' + link.profile_id + '" target="_blank" rel="noopener">Mein Profil bei AoE4 World</a>' +
+      '<button class="btn" data-go="#/einstellungen">Lesezeichen einrichten</button></div></div>';
+  }
+
+  // ---------- Liste ----------
+  var showAllMatches = false;
+  function viewMatches() {
+    var h = topbar('Meine Spiele', '', backBtn(), '') + '<div class="wrap">' + tabsHtml('s') +
+      (me && me.is_host ? '<div class="filters" style="margin-top:10px"><button class="fchip' + (!showAllMatches ? ' on' : '') + '" data-a="0">Meine</button><button class="fchip' + (showAllMatches ? ' on' : '') + '" data-a="1">Alle Spieler</button></div>' : '') +
+      '<div id="ml"><div class="loading">Lade…</div></div></div>';
+    app.innerHTML = h;
+    app.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { showAllMatches = b.dataset.a === '1'; viewMatches(); }; });
+    Promise.all([A.aoeLink(), A.matches(showAllMatches), loadCivMap()]).then(function (r) {
+      var link = r[0], list = r[1];
+      var out = '';
+      if (!list.length) out += setupHint(link);
+      list.forEach(function (m) {
+        var mt = m.metrics || {}, bad = (m.tips || []).filter(function (t) { return t.level !== 'good'; }).length;
+        out += '<button class="run-card" data-go="#/spiel/' + m.id + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(m.map || 'Spiel') + '</b>' +
+          '<span class="delta ' + (m.result === 'win' ? 'ok' : m.result === 'loss' ? 'bad' : 'miss') + '">' + resultTxt(m.result) + '</span></div>' +
+          '<div class="rm">' + dateTxt(m.started_at) + ' · ' + esc(G.civName(civSlug(m.civ) || m.civ)) + (showAllMatches && m.profiles ? ' · ' + esc(m.profiles.name) : '') + '</div>' +
+          '<div class="rm">Feudal ' + tf(mt.feudal) + ' · Vills@10 ' + (mt.vills && mt.vills['10'] != null ? mt.vills['10'] : '–') + ' · DZ still ' + tf(mt.idle10) +
+          (bad ? ' · <span class="delta warn">' + bad + ' Punkte</span>' : ' · <span class="delta ok">sauber</span>') + '</div></button>';
+      });
+      if (list.length) out += setupHint(link);
+      $('ml').innerHTML = out;
+    }).catch(function (e) { $('ml').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  // ---------- Ein Spiel ----------
+  function viewMatch(id) {
+    app.innerHTML = topbar('Spiel', '', backBtn('#/spiele')) + '<div class="loading">Lade…</div>';
+    loadCivMap().then(function () { return A.match(id); }).then(function (m) {
+      if (!m) throw new Error('Spiel nicht gefunden');
+      var slug = civSlug(m.civ);
+      return (slug ? G.loadCiv(slug) : Promise.resolve(null)).then(function (civ) { renderMatch(m, civ, slug); });
+    }).catch(function (e) {
+      app.innerHTML = topbar('Spiel', '', backBtn('#/spiele')) + '<div class="wrap"><div class="empty">' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  function itemNameFromBO(b, civ) {
+    var base = civ && civ.pb && civ.pb[String(b.pb)];
+    var it = base && civ.byId[base];
+    return { name: it ? it.n : nice(b.ic), item: it || null, base: base || null };
+  }
+
+  function compareWithBuild(build, civ, m) {
+    var calc = G.compute(build, civ), d = m.data || {}, bo = d.bo || [];
+    var vT = [];
+    bo.forEach(function (b) { if (b.ty === 'Unit' && /villager/.test(b.ic)) vT = vT.concat(b.t || []); });
+    vT.sort(function (a, b) { return a - b; });
+    var byBase = {};
+    bo.forEach(function (b) {
+      var base = civ && civ.pb && civ.pb[String(b.pb)];
+      if (!base) return;
+      byBase[base] = (byBase[base] || []).concat((b.t || []).filter(function (x) { return x > 0; }));
+    });
+    Object.keys(byBase).forEach(function (k) { byBase[k].sort(function (a, b) { return a - b; }); });
+    var used = {}, ageKey = { 2: 'feudalAge', 3: 'castleAge', 4: 'imperialAge' };
+    return calc.rows.filter(function (r) { return !r.section; }).map(function (r) {
+      var s = r.step, actual = null;
+      if (s.type === 'vills' && !s.from && r.villTo) actual = vT[r.villTo - 1] != null ? vT[r.villTo - 1] : null;
+      else if (s.type === 'age') { var k = ageKey[r.age]; actual = d.actions && d.actions[k] ? Math.min.apply(null, d.actions[k]) : null; }
+      else if (s.item && byBase[s.item]) {
+        var n = (s.type === 'build' || s.type === 'train') ? (s.count || 1) : 1;
+        used[s.item] = (used[s.item] || 0) + n;
+        var arr = byBase[s.item]; actual = arr[used[s.item] - 1] != null ? arr[used[s.item] - 1] : null;
+      }
+      var target = r.t != null ? r.t : r.ideal;
+      return { r: r, actual: actual, target: target, delta: actual != null && target != null ? actual - target : null,
+        measurable: s.type === 'vills' && !s.from || s.type === 'age' || !!s.item };
+    });
+  }
+
+  function renderMatch(m, civ, slug) {
+    var mt = m.metrics || {}, tips = m.tips || [];
+    var sub = dateTxt(m.started_at) + ' · ' + G.civName(slug || m.civ) + (m.profiles && m.user_id !== (me && me.id) ? ' · ' + m.profiles.name : '');
+    var h = topbar((m.map || 'Spiel') + ' – ' + resultTxt(m.result), sub, backBtn('#/spiele'), '');
+    h += '<div class="wrap">';
+    var tiles = [
+      ['Feudalzeit', tf(mt.feudal)], ['Vills bei 5:00', mt.vills ? mt.vills['5'] : '–'], ['Vills bei 10:00', mt.vills && mt.vills['10'] != null ? mt.vills['10'] : '–'],
+      ['DZ still (bis 10:00)', tf(mt.idle10)], ['Lager bei 10:00', mt.bank && mt.bank['10'] != null ? mt.bank['10'] : '–'], ['Tote Vills', mt.villsDied != null ? mt.villsDied : '–'],
+      ['1. Militärgebäude', tf(mt.firstProd)], ['Militär bis 10:00', mt.mil ? mt.mil['10'] : '–'], ['APM', mt.apm != null ? mt.apm : '–']
+    ];
+    h += '<div class="stat-grid">' + tiles.map(function (t) { return '<div class="stat"><b>' + esc(t[1]) + '</b><span>' + esc(t[0]) + '</span></div>'; }).join('') + '</div>';
+
+    var bad = tips.filter(function (t) { return t.level !== 'good'; }), good = tips.filter(function (t) { return t.level === 'good'; });
+    h += '<div class="civ-head">Was du verbessern kannst</div>';
+    if (!bad.length) h += '<div class="tip good"><b>Sauber gespielt 💪</b><div>Keine großen Fehler gefunden.</div></div>';
+    bad.forEach(function (t) { h += '<div class="tip ' + t.level + '"><b>' + esc(t.what) + '</b><div><span class="how">So geht\'s besser:</span> ' + esc(t.how) + '</div></div>'; });
+    good.forEach(function (t) { h += '<div class="tip good"><b>👍 ' + esc(t.what) + '</b></div>'; });
+
+    // Vergleich mit Build
+    var builds = buildsCache.filter(function (b) { return b.civ === slug; });
+    h += '<div class="civ-head">Vergleich mit deinem Build</div>';
+    if (!builds.length) h += '<div class="hint" style="margin:0 4px">Für ' + esc(G.civName(slug || m.civ)) + ' gibt es noch keinen Build in der App.</div>';
+    else {
+      h += '<select id="bsel"><option value="">– Build wählen –</option>' + builds.map(function (b) {
+        return '<option value="' + b.id + '"' + (b.id === m.build_id ? ' selected' : '') + '>' + esc(b.title) + '</option>';
+      }).join('') + '</select><div id="cmp"></div>';
+    }
+
+    // Ablauf
+    var d = m.data || {}, ev = [];
+    (d.bo || []).forEach(function (b) {
+      if (/villager|scout/.test(b.ic) || b.ty === 'Animal') return;
+      var t0 = (b.t || []).filter(function (x) { return x > 0; });
+      if (!t0.length) return;
+      var nm = itemNameFromBO(b, civ);
+      ev.push({ t: t0[0], name: nm.name, item: nm.item, n: t0.length, ty: b.ty });
+    });
+    ev.sort(function (a, b) { return a.t - b.t; });
+    h += '<div class="civ-head">Dein Ablauf (erstes Mal)</div>' + ev.slice(0, 40).map(function (e) {
+      return '<div class="next-row"><span class="et" style="width:44px;color:var(--muted);font-variant-numeric:tabular-nums">' + G.fmt(e.t) + '</span>' +
+        (e.item ? itemImg(e.item) : '<span class="item-ic"></span>') + '<div style="flex:1">' + esc(e.name) + (e.n > 1 ? ' <span class="hint">×' + e.n + '</span>' : '') + '</div></div>';
+    }).join('');
+    // Mitspieler
+    if (m.team && m.team.length) {
+      h += '<div class="civ-head">Spieler</div><div class="hint" style="margin:0 4px">' + m.team.map(function (p) {
+        return (p.me ? '<b>' : '') + esc(p.name) + ' (' + esc(G.civName(civSlug(p.civ) || p.civ)) + ', Team ' + esc(p.team) + ')' + (p.me ? '</b>' : '');
+      }).join(' · ') + '</div>';
+    }
+    h += '<div class="btn-row"><a class="btn small" target="_blank" rel="noopener" href="https://aoe4world.com/players/' + m.profile_id + '/games/' + m.game_id + '">Bei AoE4 World ansehen</a>' +
+      ((m.user_id === (me && me.id) || (me && me.is_host)) ? '<button class="btn small danger" id="mdel">Spiel löschen</button>' : '') + '</div>';
+    h += '</div>';
+    app.innerHTML = h;
+
+    function drawCmp() {
+      var sel = $('bsel'); if (!sel) return;
+      var b = builds.filter(function (x) { return x.id === sel.value; })[0];
+      if (!b) { $('cmp').innerHTML = '<div class="hint" style="margin:6px 4px">Wähle den Build, den du gespielt hast – dann siehst du für jeden Schritt, wann du ihn wirklich gemacht hast.</div>'; return; }
+      var rows = compareWithBuild(b, civ, m);
+      var meas = rows.filter(function (x) { return x.delta != null; });
+      var ontime = meas.filter(function (x) { return x.delta <= 15; }).length;
+      $('cmp').innerHTML = '<div class="hint" style="margin:8px 4px">' + ontime + ' von ' + meas.length + ' messbaren Schritten pünktlich (≤ 15 s). „Ideal“ = DZ baut ohne Pause Vills.</div>' +
+        rows.map(function (x) {
+          var r = x.r, info = [];
+          if (x.target != null) info.push((r.t != null ? 'Plan ' : 'Ideal ') + G.fmt(x.target));
+          if (x.actual != null) info.push('im Spiel ' + G.fmt(x.actual));
+          else if (x.measurable) info.push('im Spiel nicht gefunden');
+          else info.push('nicht messbar');
+          return '<div class="ev"><div class="el">' + (r.step.key ? '⭐ ' : '') + (r.label ? '<b>' + esc(r.label) + '</b> · ' : '') + esc(r.main) +
+            '<small>' + esc(info.join(' · ')) + '</small></div><div class="delta ' + (x.delta == null ? 'miss' : deltaClass(x.delta)) + '">' +
+            (x.delta != null ? deltaText(x.delta) : (x.measurable && x.actual == null ? '✗' : '')) + '</div></div>';
+        }).join('');
+    }
+    if ($('bsel')) $('bsel').onchange = function () {
+      drawCmp();
+      if (m.user_id === (me && me.id)) A.setMatchBuild(m.id, this.value || null).catch(function () {});
+    };
+    drawCmp();
+    if ($('mdel')) $('mdel').onclick = function () {
+      if (!confirm('Dieses Spiel aus der App löschen? (Bei AoE4 World bleibt es.)')) return;
+      A.deleteMatch(m.id).then(function () { toast('Gelöscht'); location.hash = '#/spiele'; }).catch(function (e) { toast(e.message); });
+    };
+  }
+
+  // ---------- Wo hakt's? ----------
+  var METRICS = [
+    { k: 'feudal', label: 'Feudalzeit', get: function (m) { return m.feudal; }, fmt: tf, lower: true },
+    { k: 'v10', label: 'Vills bei 10:00', get: function (m) { return m.vills && m.vills['10']; }, fmt: function (v) { return v == null ? '–' : Math.round(v); }, lower: false },
+    { k: 'idle', label: 'DZ still bis 10:00', get: function (m) { return m.idle10; }, fmt: tf, lower: true },
+    { k: 'bank', label: 'Lager bei 10:00', get: function (m) { return m.bank && m.bank['10']; }, fmt: function (v) { return v == null ? '–' : Math.round(v); }, lower: true },
+    { k: 'dead', label: 'Tote Vills', get: function (m) { return m.villsDied; }, fmt: function (v) { return v == null ? '–' : (Math.round(v * 10) / 10).toString().replace('.', ','); }, lower: true },
+    { k: 'prod', label: '1. Militärgebäude nach Feudal', get: function (m) { return m.firstProd != null && m.feudal != null ? m.firstProd - m.feudal : null; }, fmt: tf, lower: true }
+  ];
+  var TIP_TITLES = { tc_idle: 'DZ steht still', vill_pause: 'Lange Pausen ohne neue Vills', float: 'Zu viele ungenutzte Rohstoffe',
+    late_military: 'Militär kommt zu spät', raided: 'Viele Vills bei Überfällen verloren', low_vills: 'Zu wenige Vills bei 10:00', no_castle: 'Kein Aufstieg zur Ritterzeit' };
+
+  function avg(arr) { var a = arr.filter(function (x) { return x != null; }); return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
+
+  function viewProgress() {
+    var h = topbar('Wo hakt\'s bei mir?', '', backBtn(), '') + '<div class="wrap">' + tabsHtml('f') + '<div id="pg"><div class="loading">Lade…</div></div></div>';
+    app.innerHTML = h;
+    Promise.all([A.aoeLink(), A.matches(false)]).then(function (r) {
+      var link = r[0], list = r[1];
+      if (list.length < 1) { $('pg').innerHTML = setupHint(link); return; }
+      var recent = list.slice(0, 10), last5 = list.slice(0, 5), prev5 = list.slice(5, 10);
+      var out = '<div class="hint" style="margin:12px 4px 0">Ausgewertet: deine letzten ' + recent.length + ' Spiele' + (link ? ' (' + esc(link.aoe_name) + ')' : '') + '.</div>';
+
+      // Wiederkehrende Probleme
+      var count = {}, example = {};
+      recent.forEach(function (m) { (m.tips || []).forEach(function (t) {
+        if (t.level === 'good') return;
+        count[t.key] = (count[t.key] || 0) + (t.level === 'bad' ? 1.5 : 1);
+        if (!example[t.key]) example[t.key] = { t: t, n: 0, m: m };
+        example[t.key].n++;
+      }); });
+      var keys = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; });
+      if (keys.length) {
+        var top = keys[0];
+        out += '<div class="focus"><div class="hint">Dein Fokus für die nächsten Spiele</div><div class="focus-t">' + esc(TIP_TITLES[top] || example[top].t.what) + '</div>' +
+          '<div>' + esc(example[top].t.how) + '</div><div class="hint" style="margin-top:6px">Kam in ' + example[top].n + ' von ' + recent.length + ' Spielen vor.</div></div>';
+        out += '<div class="civ-head">Was immer wieder passiert</div>';
+        keys.forEach(function (k) {
+          var e = example[k];
+          out += '<div class="tip ' + (e.n / recent.length >= 0.5 ? 'bad' : 'warn') + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(TIP_TITLES[k] || k) + '</b><span class="hint">' + e.n + '× von ' + recent.length + '</span></div>' +
+            '<div class="hint" style="margin:3px 0">Zuletzt: ' + esc(e.t.what) + '</div><div><span class="how">So geht\'s besser:</span> ' + esc(e.t.how) + '</div></div>';
+        });
+      } else out += '<div class="tip good"><b>Keine wiederkehrenden Fehler gefunden 💪</b></div>';
+
+      // Kennzahlen mit Entwicklung
+      out += '<div class="civ-head">Deine Werte im Verlauf</div><div class="hint" style="margin:0 4px 6px">Ø letzte 5 Spiele' + (prev5.length ? ', Pfeil = Vergleich mit den 5 davor' : '') + '. Balken = jedes Spiel (rechts = neuestes).</div>';
+      METRICS.forEach(function (M) {
+        var a = avg(last5.map(function (m) { return M.get(m.metrics || {}); })), b = avg(prev5.map(function (m) { return M.get(m.metrics || {}); }));
+        var trend = '', cls = 'miss';
+        if (a != null && b != null && Math.abs(a - b) >= (M.k === 'dead' ? 1 : M.k === 'v10' ? 1 : 5)) {
+          var better = M.lower ? a < b : a > b; cls = better ? 'ok' : 'bad'; trend = better ? '▲ besser' : '▼ schlechter';
+        }
+        var vals = recent.slice().reverse().map(function (m) { return M.get(m.metrics || {}); });
+        var mx = Math.max.apply(null, vals.filter(function (v) { return v != null; }).concat([1]));
+        out += '<div class="mrow"><div class="ml"><div>' + esc(M.label) + '</div><div class="mv">' + M.fmt(a) + ' <span class="delta ' + cls + '" style="font-size:12px">' + trend + '</span></div></div>' +
+          '<div class="spark">' + vals.map(function (v) { return '<i style="height:' + (v == null ? 2 : Math.max(4, v / mx * 100)) + '%"' + (v == null ? ' class="na"' : '') + '></i>'; }).join('') + '</div></div>';
+      });
+      out += '<div class="hint" style="margin:14px 4px">Richtwerte für deinen Rang: Feudal ~4:30–5:00, 30–35 Vills bei 10:00, DZ-Stillstand unter 0:30, Lager unter 500.</div>';
+      $('pg').innerHTML = out;
+    }).catch(function (e) { $('pg').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  // ---------- Einstellungen: Account + Lesezeichen ----------
+  function settingsAoeSection(container) {
+    container.innerHTML = '<div class="loading" style="padding:10px">Lade…</div>';
+    Promise.all([A.aoeLink(), A.uploadKey().catch(function () { return null; })]).then(function (r) {
+      var link = r[0], key = r[1];
+      var h = '';
+      if (!link) {
+        h += '<div class="hint">Gib deinen Spielernamen aus AoE4 ein (so wie er im Spiel steht).</div>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="aoeq" placeholder="z. B. AboAntar"><button class="btn small" id="aoes">Suchen</button></div><div id="aoer"></div>';
+      } else {
+        h += '<div>Verknüpft mit <b>' + esc(link.aoe_name) + '</b></div>' +
+          '<div class="btn-row"><a class="btn small" target="_blank" rel="noopener" href="https://aoe4world.com/players/' + link.profile_id + '">Profil bei AoE4 World</a><button class="btn small danger" id="aoeu">Trennen</button></div>';
+        if (key) {
+          var bm = bookmarkletCode(key);
+          h += '<h3 style="margin-top:16px">Lesezeichen „AoE4 → App“</h3>' +
+            '<div class="hint">Damit schickst du deine Spiele mit einem Tipp an die App. Auf deinem Profil holt es alle neuen Spiele, auf einer Spielseite genau dieses Spiel. Damit es klappt, muss dein Spielverlauf im Spiel auf „Öffentlich“ stehen.</div>' +
+            '<div class="hint" style="margin-top:8px"><b>Am PC:</b> Den blauen Knopf mit der Maus in die Lesezeichenleiste ziehen.</div>' +
+            '<div class="btn-row"><a class="btn primary" id="bmlink" href="' + bm + '" onclick="return false">AoE4 → App</a></div>' +
+            '<div class="hint" style="margin-top:8px"><b>Am Handy:</b> 1. „Code kopieren“ tippen. 2. Irgendeine Seite als Lesezeichen speichern. 3. Das Lesezeichen bearbeiten: Name „AoE4 → App“, bei Adresse/URL den kopierten Code einfügen. 4. Später auf AoE4 World oben in die Adresszeile „AoE4“ tippen und das Lesezeichen antippen.</div>' +
+            '<div class="btn-row"><button class="btn small" id="bmcopy">Code kopieren</button><button class="btn small" id="bmreset">Neuen Code erzeugen</button></div>' +
+            '<div class="hint">Der Code ist wie ein Schlüssel nur für dich – nicht weitergeben. Wenn doch passiert: „Neuen Code erzeugen“, dann ist der alte ungültig.</div>';
+        }
+      }
+      container.innerHTML = h;
+      if ($('aoes')) {
+        var go = function () {
+          var q = $('aoeq').value.trim(); if (q.length < 2) return;
+          $('aoer').innerHTML = '<div class="loading" style="padding:10px">Suche…</div>';
+          A.searchPlayers(q).then(function (ps) {
+            if (!ps.length) { $('aoer').innerHTML = '<div class="hint" style="margin-top:8px">Niemand gefunden. Genau so schreiben wie im Spiel.</div>'; return; }
+            $('aoer').innerHTML = ps.slice(0, 8).map(function (p, i) {
+              var lb = p.leaderboards || {}, best = null;
+              Object.keys(lb).forEach(function (k) { if (lb[k] && lb[k].rating && (!best || lb[k].games_count > best.games_count)) best = lb[k]; });
+              return '<button class="pick" data-i="' + i + '"><span class="pm"><b>' + esc(p.name) + '</b><div class="pc">' +
+                (best ? 'Wertung ' + best.rating + ' · ' : '') + (p.last_game_at ? 'zuletzt ' + new Date(p.last_game_at).toLocaleDateString('de-DE') : '') + (p.country ? ' · ' + esc(p.country.toUpperCase()) : '') + '</div></span></button>';
+            }).join('');
+            $('aoer').querySelectorAll('[data-i]').forEach(function (b) {
+              b.onclick = function () {
+                var p = ps[+b.dataset.i];
+                if (!confirm('„' + p.name + '“ mit deinem App-Konto verknüpfen?')) return;
+                A.setAoeLink(p.profile_id, p.name).then(function () { toast('Verknüpft ✔'); settingsAoeSection(container); })
+                  .catch(function (e) { toast(e.message); });
+              };
+            });
+          }).catch(function (e) { $('aoer').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+        };
+        $('aoes').onclick = go;
+        $('aoeq').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+      }
+      if ($('aoeu')) $('aoeu').onclick = function () {
+        if (!confirm('Verknüpfung trennen? Bereits importierte Spiele bleiben.')) return;
+        A.deleteAoeLink().then(function () { toast('Getrennt'); settingsAoeSection(container); });
+      };
+      if ($('bmcopy')) $('bmcopy').onclick = function () {
+        var t = bookmarkletCode(key);
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Code kopiert ✔'); }, function () { prompt('Code kopieren:', t); });
+      };
+      if ($('bmreset')) $('bmreset').onclick = function () {
+        if (!confirm('Neuen Code erzeugen? Das alte Lesezeichen funktioniert dann nicht mehr.')) return;
+        A.resetUploadKey().then(function () { settingsAoeSection(container); toast('Neuer Code – Lesezeichen neu einrichten'); });
+      };
+    }).catch(function (e) { container.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+
+  // ------------------------------------------------------------------
   //  Navigation
   // ------------------------------------------------------------------
   function route() {
@@ -1075,6 +1405,9 @@
     else if ((m = h.match(/^#\/run\/([\w-]+)$/))) viewRun(m[1]);
     else if ((m = h.match(/^#\/runden\/([\w-]+)$/))) viewRuns(m[1]);
     else if (h === '#/runden') viewRuns(null);
+    else if (h === '#/spiele') viewMatches();
+    else if ((m = h.match(/^#\/spiel\/(\d+)$/))) viewMatch(m[1]);
+    else if (h === '#/fortschritt') viewProgress();
     else if (h === '#/einstellungen') viewSettings();
     else viewHome();
     window.scrollTo(0, 0);

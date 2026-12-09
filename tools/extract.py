@@ -18,10 +18,12 @@ for abbr, c in idx.items():
         continue
     cde = de['civilizations'].get(c['id'], {}).get('name') or de['civilizations'].get(slug, {}).get('name') or c['name']
     items = []
+    pb = {}
     for sec, t in (('buildings', 'b'), ('units', 'u'), ('technologies', 't')):
         data = json.load(open(f'{SRC}/{sec}/{slug}.json'))['data']
         best = {}
         for it in data:
+            if it.get('pbgid'): pb[str(it['pbgid'])] = it.get('baseId') or it['id']
             k = it.get('baseId') or it['id']
             if k not in best or it.get('age', 9) < best[k].get('age', 9):
                 best[k] = it
@@ -36,9 +38,9 @@ for abbr, c in idx.items():
             if 'oliveoil' in co and co.get('oliveoil'): e['o'] = co['oliveoil']
             items.append(e)
     items.sort(key=lambda x: (x['t'], x['a'], x['n']))
-    json.dump({'slug': slug, 'name': cde, 'en': c['name'], 'items': items},
+    json.dump({'slug': slug, 'id': c['id'], 'name': cde, 'en': c['name'], 'items': items, 'pb': pb},
               open(f'{OUT}/{slug}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-    civs.append({'slug': slug, 'name': cde, 'en': c['name'], 'n': len(items)})
+    civs.append({'slug': slug, 'id': c['id'], 'name': cde, 'en': c['name'], 'n': len(items)})
 civs.sort(key=lambda x: x['name'])
 json.dump(civs, open(f'{OUT}/civs.json', 'w'), ensure_ascii=False, indent=1)
 print(len(civs), 'civs'); print([c['name'] for c in civs])

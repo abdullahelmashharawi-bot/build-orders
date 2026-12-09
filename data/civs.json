@@ -1,150 +1,175 @@
 [
  {
   "slug": "abbasid",
+  "id": "abbasid_dynasty",
   "name": "Abbasiden-Dynastie",
   "en": "Abbasid Dynasty",
   "n": 135
  },
  {
   "slug": "ayyubids",
+  "id": "ayyubids",
   "name": "Ayyubiden",
   "en": "Ayyubids",
   "n": 149
  },
  {
   "slug": "byzantines",
+  "id": "byzantines",
   "name": "Byzantiner",
   "en": "Byzantines",
   "n": 150
  },
  {
   "slug": "chinese",
+  "id": "chinese",
   "name": "Chinesen",
   "en": "Chinese",
   "n": 134
  },
  {
   "slug": "delhi",
+  "id": "delhi_sultanate",
   "name": "Delhi-Sultanat",
   "en": "Delhi Sultanate",
   "n": 135
  },
  {
   "slug": "english",
+  "id": "english",
   "name": "Engländer",
   "en": "English",
   "n": 131
  },
  {
   "slug": "french",
+  "id": "french",
   "name": "Franzosen",
   "en": "French",
   "n": 126
  },
  {
   "slug": "goldenhorde",
+  "id": "golden_horde",
   "name": "Goldene Horde",
   "en": "Golden Horde",
   "n": 129
  },
  {
   "slug": "lancaster",
+  "id": "house_of_lancaster",
   "name": "Haus Lancaster",
   "en": "House of Lancaster",
   "n": 140
  },
  {
   "slug": "hre",
+  "id": "holy_roman_empire",
   "name": "Heiliges Römisches Reich",
   "en": "Holy Roman Empire",
   "n": 129
  },
  {
   "slug": "japanese",
+  "id": "japanese",
   "name": "Japaner",
   "en": "Japanese",
   "n": 135
  },
  {
   "slug": "jeannedarc",
+  "id": "jeanne_darc",
   "name": "Jeanne d‘Arc",
   "en": "Jeanne d'Arc",
   "n": 142
  },
  {
   "slug": "jindynasty",
+  "id": "jin_dynasty",
   "name": "Jin-Dynastie",
   "en": "Jin Dynasty",
   "n": 127
  },
  {
   "slug": "macedonian",
+  "id": "macedonian_dynasty",
   "name": "Makedonische Dynastie",
   "en": "Macedonian Dynasty",
   "n": 158
  },
  {
   "slug": "malians",
+  "id": "malians",
   "name": "Malier",
   "en": "Malians",
   "n": 127
  },
  {
   "slug": "mongols",
+  "id": "mongols",
   "name": "Mongolen",
   "en": "Mongols",
   "n": 154
  },
  {
   "slug": "orderofthedragon",
+  "id": "order_of_the_dragon",
   "name": "Orden des Drachen",
   "en": "Order of the Dragon",
   "n": 126
  },
  {
   "slug": "ottomans",
+  "id": "ottomans",
   "name": "Osmanen",
   "en": "Ottomans",
   "n": 128
  },
  {
   "slug": "rus",
+  "id": "rus",
   "name": "Rus",
   "en": "Rus",
   "n": 131
  },
  {
   "slug": "scots",
+  "id": "scots",
   "name": "Schotten",
   "en": "Scots",
   "n": 142
  },
  {
   "slug": "sengoku",
+  "id": "sengoku_daimyo",
   "name": "Sengoku Daimyo",
   "en": "Sengoku Daimyo",
   "n": 137
  },
  {
   "slug": "templar",
+  "id": "knights_templar",
   "name": "Tempelritter",
   "en": "Knights Templar",
   "n": 128
  },
  {
   "slug": "tughlaq",
+  "id": "tughlaq_dynasty",
   "name": "Tughluq-Dynastie",
   "en": "Tughlaq Dynasty",
   "n": 119
  },
  {
   "slug": "vikings",
+  "id": "vikings",
   "name": "Wikinger",
   "en": "Vikings",
   "n": 129
  },
  {
   "slug": "zhuxi",
+  "id": "zhu_xis_legacy",
   "name": "Zhu Xis Vermächtnis",
   "en": "Zhu Xi's Legacy",
   "n": 137

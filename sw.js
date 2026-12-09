@@ -1,5 +1,5 @@
 // Offline-Speicher. Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const VERSION = 'bo-v3';
+const VERSION = 'bo-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'js/api.js', 'js/game.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'data/civs.json'];
 

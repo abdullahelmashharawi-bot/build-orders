@@ -133,6 +133,43 @@
       setSession(s);
       return raw('/auth/v1/user').then(function (u) { session.user = u; setSession(session); return p.type || 'login'; });
     },
+    // AoE4-Account + Spiele
+    aoeLink: function () {
+      return db('aoe_links?select=profile_id,aoe_name,last_game_at,last_error&user_id=eq.' + session.user.id).then(function (r) { return r[0] || null; });
+    },
+    setAoeLink: function (pid, name) {
+      return db('aoe_links', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { user_id: session.user.id, profile_id: pid, aoe_name: name } })
+        .then(function (r) { return r[0]; })
+        .catch(function (e) { if (/duplicate|unique/i.test(e.message)) throw new Error('Dieser AoE4-Account ist schon mit einem anderen App-Konto verknüpft.'); throw e; });
+    },
+    deleteAoeLink: function () { return db('aoe_links?user_id=eq.' + session.user.id, { method: 'DELETE' }); },
+    uploadKey: function () {
+      return db('upload_keys?select=key&user_id=eq.' + session.user.id).then(function (r) {
+        if (r[0]) return r[0].key;
+        return db('upload_keys', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { user_id: session.user.id } }).then(function (x) { return x[0].key; });
+      });
+    },
+    resetUploadKey: function () {
+      return db('upload_keys?user_id=eq.' + session.user.id, { method: 'DELETE' });
+    },
+    matches: function (all) {
+      var q = 'matches?select=id,user_id,game_id,started_at,duration,map,kind,civ,result,metrics,tips,build_id,profiles(name)&order=started_at.desc&limit=100';
+      if (!all) q += '&user_id=eq.' + session.user.id;
+      return db(q);
+    },
+    match: function (id) {
+      return db('matches?select=*,profiles(name)&id=eq.' + id).then(function (r) { return r[0]; });
+    },
+    setMatchBuild: function (id, buildId) {
+      return db('matches?id=eq.' + id, { method: 'PATCH', body: { build_id: buildId } });
+    },
+    deleteMatch: function (id) { return db('matches?id=eq.' + id, { method: 'DELETE' }); },
+    searchPlayers: function (q) {
+      return fetch('https://aoe4world.com/api/v0/players/search?query=' + encodeURIComponent(q))
+        .then(function (r) { if (!r.ok) throw new Error('Suche bei AoE4 World fehlgeschlagen'); return r.json(); })
+        .then(function (j) { return j.players || []; });
+    },
+    FN_URL: URL_ + '/functions/v1/import-games',
     deleteRun: function (id) { return db('runs?id=eq.' + id, { method: 'DELETE' }); },
     inviteCode: function () {
       return db('app_settings?select=value&key=eq.invite_code').then(function (r) { return r[0] && r[0].value; });

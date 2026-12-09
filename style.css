@@ -261,3 +261,22 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .next-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .hero-start { background: var(--accent); color: #0b1a2e; border: 0; border-radius: 9px; padding: 5px 12px; font-weight: 700; font-size: 13px; margin-left: auto; margin-right: 8px; }
 .hero > .rules, .wrap > .rules { margin-top: 14px; }
+
+/* Spiele-Auswertung */
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.tip { border-radius: 12px; padding: 11px 12px; margin-top: 8px; font-size: 14px; border: 1px solid var(--line); background: var(--card); }
+.tip b { display: block; margin-bottom: 3px; }
+.tip.bad { border-color: #6a2a2a; background: #2a1717; }
+.tip.warn { border-color: #5a4416; background: #241d10; }
+.tip.good { border-color: #2c5a2c; background: #142414; }
+.tip .how { color: var(--gold); font-weight: 600; }
+.focus { margin-top: 12px; border: 2px solid var(--gold); border-radius: 16px; padding: 14px; background: #241d10; }
+.focus-t { font-size: 19px; font-weight: 700; margin: 4px 0 6px; }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.mrow .ml { flex: 1; min-width: 0; }
+.mrow .mv { font-size: 18px; font-weight: 700; }
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 34px; width: 120px; flex: none; }
+.spark i { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; min-height: 2px; }
+.spark i.na { background: var(--line); }
+.spark i:last-child { background: var(--gold); }
+select#bsel { margin-top: 4px; }
