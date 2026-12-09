@@ -1,5 +1,5 @@
 // Offline-Speicher. Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const VERSION = 'bo-v6';
+const VERSION = 'bo-v7';
 const SHELL = ['./', 'index.html', 'style.css', 'js/api.js', 'js/game.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'data/civs.json'];
 
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return; // Datenbank-Anfragen nicht anfassen
   // Eigene Dateien: erst Internet (neueste Version), sonst Offline-Kopie
   e.respondWith(
-    fetch(req).then(r => {
+    fetch(req, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
       return r;
     }).catch(() => caches.match(req, { ignoreSearch: true }))
