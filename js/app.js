@@ -27,6 +27,7 @@
     pause: '<path d="M8 5v14M16 5v14"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -168,6 +169,7 @@
   var homeFilter = 'alle', homeSearch = '';
   function viewHome() {
     var h = topbar('Build Orders', me ? 'Hallo ' + me.name : '', '',
+      '<button class="icon-btn" data-go="#/meta" aria-label="Patch und Meta">' + ic('crown') + '</button>' +
       '<button class="icon-btn" data-go="#/fortschritt" aria-label="Meine Spiele und Fortschritt">' + ic('chart') + '</button>' +
       '<button class="icon-btn" data-go="#/einstellungen" aria-label="Einstellungen">' + ic('gear') + '</button>' +
       '<button class="icon-btn" data-go="#/neu" aria-label="Build erstellen">' + ic('plus') + '</button>');
@@ -1406,6 +1408,126 @@
   }
 
   // ------------------------------------------------------------------
+  //  Patch & Meta
+  // ------------------------------------------------------------------
+  var metaTab = 'patch', metaMode = 'rm_3v3', metaRank = '';
+  var MODES = [['rm_solo', '1v1'], ['rm_2v2', '2v2'], ['rm_3v3', '3v3'], ['rm_4v4', '4v4']];
+  var RANKS = [['', 'Alle'], ['silver', 'Silber'], ['gold', 'Gold'], ['platinum', 'Platin'], ['diamond', 'Diamant'], ['conqueror', 'Eroberer']];
+  var civById = {};
+  function civNameById(id) { return civById[id] ? civById[id].name : String(id || '').replace(/_/g, ' '); }
+  function loadCivIds() { return G.loadCivs().then(function (cs) { cs.forEach(function (c) { civById[c.id] = c; }); }); }
+  function myCivs() {
+    // Civs, die du zuletzt gespielt hast (aus den importierten Spielen)
+    return A.matches(false).then(function (list) {
+      var cnt = {}; list.slice(0, 20).forEach(function (m) { if (m.civ) cnt[m.civ] = (cnt[m.civ] || 0) + 1; });
+      return cnt;
+    }).catch(function () { return {}; });
+  }
+  function fetchStats(mode, rank) {
+    return fetch('https://aoe4world.com/api/v0/stats/' + mode + '/civilizations' + (rank ? '?rank_level=' + rank : ''))
+      .then(function (r) { if (!r.ok) throw new Error('AoE4 World antwortet nicht (' + r.status + ')'); return r.json(); });
+  }
+
+  function viewMeta() {
+    var h = topbar('Patch & Meta', '', backBtn(), '') + '<div class="wrap">' +
+      '<div class="tabs" style="margin-top:4px">' +
+      '<button data-mt="patch" class="' + (metaTab === 'patch' ? 'on' : '') + '">Patch</button>' +
+      '<button data-mt="civs" class="' + (metaTab === 'civs' ? 'on' : '') + '">Meta-Civs</button>' +
+      '<button data-mt="builds" class="' + (metaTab === 'builds' ? 'on' : '') + '">Meta-Builds</button></div>' +
+      '<div id="mc"><div class="loading">Lade…</div></div></div>';
+    app.innerHTML = h;
+    app.querySelectorAll('[data-mt]').forEach(function (b) { b.onclick = function () { metaTab = b.dataset.mt; viewMeta(); }; });
+    Promise.all([loadCivIds(), myCivs()]).then(function (r) {
+      var mine = r[1];
+      if (metaTab === 'patch') renderPatch(mine);
+      else if (metaTab === 'civs') renderMetaCivs(mine);
+      else renderMetaBuilds(mine);
+    });
+  }
+
+  function renderPatch(mine) {
+    var P0 = (window.PATCHES || [])[0];
+    var out = '<div id="newPatch"></div>';
+    if (!P0) { $('mc').innerHTML = '<div class="empty">Noch keine Patchnotes.</div>'; return; }
+    out += '<div class="panel"><div class="patch-head"><b>' + esc(P0.id) + '</b><span class="hint">' + new Date(P0.date).toLocaleDateString('de-DE') + '</span></div>' +
+      '<div style="margin-top:4px">' + esc(P0.title) + '</div>' +
+      (P0.hotfix ? '<div class="hint" style="margin-top:8px"><b>Hotfix ' + esc(P0.hotfix.id) + '</b> (' + new Date(P0.hotfix.date).toLocaleDateString('de-DE') + '): ' + P0.hotfix.items.map(esc).join(' · ') + '</div>' : '') +
+      '<div class="btn-row"><a class="btn small" href="' + P0.url + '" target="_blank" rel="noopener">Offizielle Patchnotes (englisch)</a></div></div>';
+    // Deine Civs zuerst
+    var mineKeys = Object.keys(mine).sort(function (a, b) { return mine[b] - mine[a]; });
+    var mineChanged = mineKeys.filter(function (k) { return P0.civs[k]; });
+    out += '<div class="civ-head">Das betrifft dich</div>';
+    if (mineKeys.length) {
+      out += mineKeys.map(function (k) {
+        return '<div class="civ-change mine"><b>' + esc(civNameById(k)) + '</b> <span class="hint">(' + mine[k] + ' deiner letzten Spiele)</span>' +
+          (P0.civs[k] ? '<ul class="patch-list">' + P0.civs[k].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<div class="hint">Keine Änderungen in diesem Patch.</div>') + '</div>';
+      }).join('');
+    } else out += '<div class="hint" style="margin:0 4px">Sobald deine Spiele importiert sind, siehst du hier zuerst die Änderungen an deinen Civs.</div>';
+    out += '<div class="civ-head">Highlights</div><ul class="patch-list">' + P0.highlights.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    out += '<div class="civ-head">Karten</div><ul class="patch-list">' + P0.maps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    out += '<div class="civ-head">Allgemein</div><ul class="patch-list">' + P0.general.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    out += '<div class="civ-head">Alle Civs</div>' + Object.keys(P0.civs).filter(function (k) { return mineChanged.indexOf(k) < 0; })
+      .sort(function (a, b) { return civNameById(a).localeCompare(civNameById(b), 'de'); }).map(function (k) {
+        return '<div class="civ-change"><b>' + esc(civNameById(k)) + '</b><ul class="patch-list">' + P0.civs[k].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      }).join('');
+    $('mc').innerHTML = out;
+    // Neuer Patch erkannt?
+    fetchStats('rm_solo', '').then(function (j) {
+      var builds = String(j.patch || '').split(',').map(Number).filter(Boolean);
+      var known = []; (window.PATCHES || []).forEach(function (p) { known = known.concat(p.builds || []); });
+      var unknown = builds.filter(function (b) { return known.indexOf(b) < 0; });
+      if (unknown.length && $('newPatch')) $('newPatch').innerHTML = '<div class="banner-new"><b>Neuer Patch erkannt</b> (Build ' + unknown.join(', ') + ').<div class="hint">Die Zusammenfassung unten ist noch vom letzten Patch. Sag Claude Bescheid, dann wird sie aktualisiert.</div></div>';
+    }).catch(function () {});
+  }
+
+  function tierOf(wr) { return wr >= 53 ? 'S' : wr >= 51 ? 'A' : wr >= 49 ? 'B' : 'C'; }
+  function renderMetaCivs(mine) {
+    var out = '<div class="filters" style="margin-top:10px">' + MODES.map(function (m) { return '<button class="fchip' + (metaMode === m[0] ? ' on' : '') + '" data-mm="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="filters">' + RANKS.map(function (r) { return '<button class="fchip' + (metaRank === r[0] ? ' on' : '') + '" data-mr="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
+      '<div id="ml2"><div class="loading">Lade Statistik…</div></div>';
+    $('mc').innerHTML = out;
+    $('mc').querySelectorAll('[data-mm]').forEach(function (b) { b.onclick = function () { metaMode = b.dataset.mm; renderMetaCivs(mine); }; });
+    $('mc').querySelectorAll('[data-mr]').forEach(function (b) { b.onclick = function () { metaRank = b.dataset.mr; renderMetaCivs(mine); }; });
+    fetchStats(metaMode, metaRank).then(function (j) {
+      var rows = (j.data || []).filter(function (c) { return c.games_count >= 200; }).sort(function (a, b) { return b.win_rate - a.win_rate; });
+      var maxPick = Math.max.apply(null, rows.map(function (c) { return c.pick_rate; }).concat([1]));
+      var html = '<div class="hint" style="margin:8px 4px">Live von AoE4 World · aktueller Patch · ' + rows.reduce(function (s, c) { return s + c.games_count; }, 0).toLocaleString('de-DE') +
+        ' Spiele. Stufe: S ≥ 53 %, A ≥ 51 %, B ≥ 49 %, C darunter. Gold markiert = von dir gespielt.</div>';
+      html += rows.map(function (c, i) {
+        var t = tierOf(c.win_rate);
+        return '<div class="meta-row' + (mine[c.civilization] ? ' mine' : '') + '"><span class="tier ' + t + '">' + t + '</span>' +
+          '<span class="nm">' + (i + 1) + '. ' + esc(civNameById(c.civilization)) + '<small>Pickrate ' + c.pick_rate.toFixed(1).replace('.', ',') + ' % · ' + c.games_count.toLocaleString('de-DE') + ' Spiele · Ø ' + G.fmt(c.duration_median || c.duration_average) + ' Min.</small></span>' +
+          '<span class="wr" style="color:' + (c.win_rate >= 50 ? 'var(--ok)' : 'var(--food)') + '">' + c.win_rate.toFixed(1).replace('.', ',') + ' %</span>' +
+          '<span class="wbar"><i style="width:' + (c.pick_rate / maxPick * 100) + '%"></i></span></div>';
+      }).join('');
+      $('ml2').innerHTML = html || '<div class="empty">Keine Daten.</div>';
+    }).catch(function (e) { $('ml2').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  function renderMetaBuilds(mine) {
+    var mineKeys = Object.keys(mine).sort(function (a, b) { return mine[b] - mine[a]; });
+    var out = '<div class="hint" style="margin:12px 4px">Die stärksten Civs im aktuellen Patch (3v3, alle Ränge) – mit den Builds, die es dafür in der App gibt, und den beliebtesten Builds der Community.</div><div id="mb"><div class="loading">Lade…</div></div>';
+    $('mc').innerHTML = out;
+    Promise.all([fetchStats(metaMode, metaRank), (buildsCache.length ? Promise.resolve(buildsCache) : loadBuilds())]).then(function (r) {
+      var rows = (r[0].data || []).filter(function (c) { return c.games_count >= 200; }).sort(function (a, b) { return b.win_rate - a.win_rate; });
+      var order = mineKeys.concat(rows.slice(0, 6).map(function (c) { return c.civilization; }).filter(function (k) { return mineKeys.indexOf(k) < 0; }));
+      var html = order.map(function (k) {
+        var c = civById[k], st = rows.filter(function (x) { return x.civilization === k; })[0];
+        var bs = r[1].filter(function (b) { return c && b.civ === c.slug; });
+        return '<div class="panel"><div class="patch-head"><b>' + esc(civNameById(k)) + '</b>' +
+          (st ? '<span class="tier ' + tierOf(st.win_rate) + '" style="padding:1px 8px;border-radius:4px;font-family:var(--font-head);font-weight:700">' + tierOf(st.win_rate) + ' · ' + st.win_rate.toFixed(1).replace('.', ',') + ' %</span>' : '') + '</div>' +
+          (mine[k] ? '<div class="hint">Von dir gespielt (' + mine[k] + '× zuletzt)</div>' : '') +
+          (bs.length ? bs.map(function (b) { return '<button class="build-card" style="margin-top:8px" data-go="#/b/' + b.id + '"><div><div class="t">' + esc(b.title) + '</div><div class="by">von ' + esc(ownerName(b)) + '</div></div></button>'; }).join('')
+            : '<div class="hint" style="margin-top:6px">Noch kein Build in der App.</div>') +
+          '<div class="btn-row"><a class="btn small" target="_blank" rel="noopener" href="https://aoe4guides.com/builds">Beliebte Builds bei AoE4 Guides</a>' +
+          (c ? '<button class="btn small" data-go="#/neu">+ Eigenen Build</button>' : '') + '</div></div>';
+      }).join('');
+      html += '<div class="hint" style="margin:12px 4px">Tipp: Einen guten Build bei AoE4 Guides gefunden? Schick den Link an Claude – der trägt ihn dir fertig in die App ein.</div>';
+      $('mb').innerHTML = html;
+    }).catch(function (e) { $('mb').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  // ------------------------------------------------------------------
   //  Navigation
   // ------------------------------------------------------------------
   function route() {
@@ -1424,6 +1546,7 @@
     else if (h === '#/spiele') viewMatches();
     else if ((m = h.match(/^#\/spiel\/(\d+)$/))) viewMatch(m[1]);
     else if (h === '#/fortschritt') viewProgress();
+    else if (h === '#/meta') viewMeta();
     else if (h === '#/einstellungen') viewSettings();
     else viewHome();
     window.scrollTo(0, 0);

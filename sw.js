@@ -1,6 +1,6 @@
 // Offline-Speicher. Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const VERSION = 'bo-v8';
-const SHELL = ['./', 'index.html', 'style.css', 'js/api.js', 'js/game.js', 'js/app.js', 'manifest.webmanifest',
+const VERSION = 'bo-v9';
+const SHELL = ['./', 'index.html', 'style.css', 'js/api.js', 'js/game.js', 'js/app.js', 'js/patches.js', 'manifest.webmanifest',
   'icons/viking-192.png', 'icons/viking-512.png', 'icons/viking-apple-180.png', 'data/civs.json'];
 
 self.addEventListener('install', e => {
