@@ -1,0 +1,50 @@
+{
+  "civ": "ayyubids",
+  "title": "Bogen + Raider → 3 Rammen Push",
+  "goal": "~9:30: 25 Einheiten + 3 Rammen",
+  "data": {
+    "v": 2,
+    "start": [6, 0, 0, 0],
+    "rules": ["DZ baut immer Vills", "3 unter Limit = Haus"],
+    "checks": [
+      {"t": 300, "text": "~21 Vills, 2 Schießstände laufen"},
+      {"t": 420, "text": "~28 Vills, ~10 Einheiten"},
+      {"t": 540, "text": "~33 Vills, 22–25 Einheiten, 600 Holz"}
+    ],
+    "steps": [
+      {"type": "section", "text": "Dunkle Zeit"},
+      {"type": "text", "t": 0, "text": "4 bauen Mühle an Beeren → Beeren, 2 auf Schafe. Scout treibt Schafe zum DZ"},
+      {"type": "vills", "count": 1, "to": "food", "text": "Schafe"},
+      {"type": "vills", "count": 1, "to": "gold", "item": "mining-camp"},
+      {"type": "vills", "count": 1, "to": "gold"},
+      {"type": "vills", "count": 1, "to": "gold", "item": "house"},
+      {"type": "vills", "count": 1, "to": "wood", "item": "lumber-camp"},
+      {"type": "vills", "count": 4, "to": "wood"},
+      {"type": "vills", "count": 1, "to": "wood", "item": "house"},
+      {"type": "vills", "count": 1, "to": "wood"},
+      {"type": "age", "t": 180, "item": "feudal-military-wing-reinforcement", "text": "Bei 400 Essen + 200 Gold im Haus der Weisheit. DZ baut weiter Vills!", "key": true},
+      {"type": "section", "text": "Feudalzeit"},
+      {"type": "build", "t": 230, "count": 2, "item": "archery-range", "text": "Holz-Vills bauen sie → zurück ins Holz. Ab jetzt Bogenschützen nonstop", "key": true},
+      {"type": "tech", "item": "double-broadax", "text": "sofort im Holzfällerlager"},
+      {"type": "text", "t": 245, "text": "1. gratis Wüstenplünderer (dann alle 2 Min. einer)"},
+      {"type": "vills", "count": 3, "to": "wood"},
+      {"type": "vills", "count": 2, "to": "gold"},
+      {"type": "vills", "count": 3, "to": "food", "text": "Beeren oder Mühle an Hirschen"},
+      {"type": "build", "t": 345, "item": "blacksmith", "text": "1 Holz-Vill baut sie", "key": true},
+      {"type": "tech", "item": "steeled-arrow"},
+      {"type": "vills", "count": 4, "to": "wood"},
+      {"type": "vills", "count": 1, "to": "gold"},
+      {"type": "build", "t": 390, "item": "archery-range", "text": "1 Holz-Vill baut ihn → Wüstenplünderer"},
+      {"type": "build", "item": "farm", "text": "Wenn Beeren leer: Beeren-Vills bauen Felder (je 75 Holz)"},
+      {"type": "tech", "t": 450, "item": "iron-undermesh", "text": "gegen Bogen – oder Passgenaue Lederrüstung gegen Reiter/MaA"},
+      {"type": "vills", "count": 2, "to": "food"},
+      {"type": "vills", "count": 1, "to": "wood"},
+      {"type": "text", "t": 480, "text": "600 Holz für 3 Rammen zurücklegen", "key": true},
+      {"type": "section", "text": "Angriff"},
+      {"type": "text", "t": 540, "text": "Sammeln: alle Sammelpunkte auf einen Ort, Push mit Freunden zeitgleich"},
+      {"type": "train", "count": 3, "item": "battering-ram", "text": "Vor der Basis: 3 Raider/Bogenschützen markieren → bauen die Rammen im Feld", "key": true},
+      {"type": "text", "text": "Angriff: Rammen aufs DZ, Bogenschützen schießen alles ab, was die Rammen angreift"},
+      {"type": "text", "text": "Daheim: Vills bis ~40, Häuser, Sammelpunkt auf Armee. Castle erst danach"}
+    ]
+  }
+}

@@ -1,0 +1,152 @@
+[
+ {
+  "slug": "abbasid",
+  "name": "Abbasiden-Dynastie",
+  "en": "Abbasid Dynasty",
+  "n": 135
+ },
+ {
+  "slug": "ayyubids",
+  "name": "Ayyubiden",
+  "en": "Ayyubids",
+  "n": 149
+ },
+ {
+  "slug": "byzantines",
+  "name": "Byzantiner",
+  "en": "Byzantines",
+  "n": 150
+ },
+ {
+  "slug": "chinese",
+  "name": "Chinesen",
+  "en": "Chinese",
+  "n": 134
+ },
+ {
+  "slug": "delhi",
+  "name": "Delhi-Sultanat",
+  "en": "Delhi Sultanate",
+  "n": 135
+ },
+ {
+  "slug": "english",
+  "name": "Engländer",
+  "en": "English",
+  "n": 131
+ },
+ {
+  "slug": "french",
+  "name": "Franzosen",
+  "en": "French",
+  "n": 126
+ },
+ {
+  "slug": "goldenhorde",
+  "name": "Goldene Horde",
+  "en": "Golden Horde",
+  "n": 129
+ },
+ {
+  "slug": "lancaster",
+  "name": "Haus Lancaster",
+  "en": "House of Lancaster",
+  "n": 140
+ },
+ {
+  "slug": "hre",
+  "name": "Heiliges Römisches Reich",
+  "en": "Holy Roman Empire",
+  "n": 129
+ },
+ {
+  "slug": "japanese",
+  "name": "Japaner",
+  "en": "Japanese",
+  "n": 135
+ },
+ {
+  "slug": "jeannedarc",
+  "name": "Jeanne d‘Arc",
+  "en": "Jeanne d'Arc",
+  "n": 142
+ },
+ {
+  "slug": "jindynasty",
+  "name": "Jin-Dynastie",
+  "en": "Jin Dynasty",
+  "n": 127
+ },
+ {
+  "slug": "macedonian",
+  "name": "Makedonische Dynastie",
+  "en": "Macedonian Dynasty",
+  "n": 158
+ },
+ {
+  "slug": "malians",
+  "name": "Malier",
+  "en": "Malians",
+  "n": 127
+ },
+ {
+  "slug": "mongols",
+  "name": "Mongolen",
+  "en": "Mongols",
+  "n": 154
+ },
+ {
+  "slug": "orderofthedragon",
+  "name": "Orden des Drachen",
+  "en": "Order of the Dragon",
+  "n": 126
+ },
+ {
+  "slug": "ottomans",
+  "name": "Osmanen",
+  "en": "Ottomans",
+  "n": 128
+ },
+ {
+  "slug": "rus",
+  "name": "Rus",
+  "en": "Rus",
+  "n": 131
+ },
+ {
+  "slug": "scots",
+  "name": "Schotten",
+  "en": "Scots",
+  "n": 142
+ },
+ {
+  "slug": "sengoku",
+  "name": "Sengoku Daimyo",
+  "en": "Sengoku Daimyo",
+  "n": 137
+ },
+ {
+  "slug": "templar",
+  "name": "Tempelritter",
+  "en": "Knights Templar",
+  "n": 128
+ },
+ {
+  "slug": "tughlaq",
+  "name": "Tughluq-Dynastie",
+  "en": "Tughlaq Dynasty",
+  "n": 119
+ },
+ {
+  "slug": "vikings",
+  "name": "Wikinger",
+  "en": "Vikings",
+  "n": 129
+ },
+ {
+  "slug": "zhuxi",
+  "name": "Zhu Xis Vermächtnis",
+  "en": "Zhu Xi's Legacy",
+  "n": 137
+ }
+]

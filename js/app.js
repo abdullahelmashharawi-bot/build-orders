@@ -1,0 +1,1023 @@
+(function () {
+  'use strict';
+  var G = window.GAME, A = window.API;
+
+  // ------------------------------------------------------------------
+  //  Hilfen
+  // ------------------------------------------------------------------
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('bo.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('bo.' + k, JSON.stringify(v)); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem('bo.' + k); } catch (e) {} }
+  };
+  var P = {
+    play: '<polygon points="7 4 19 12 7 20 7 4"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+    house: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+    moon: '<path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    swords: '<path d="M4 4l10 10"/><path d="M20 4L10 14"/><path d="M4 4h4M4 4v4M20 4h-4M20 4v4"/><path d="M12 16l-4 4M12 16l4 4M8 12l-4 4M16 12l4 4"/>',
+    up: '<path d="M12 20V5"/><path d="M5 12l7-7 7 7"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    wand: '<path d="M4 20L16 8M14 4v3M18 6h3M19 10v2M12 2h0"/>'
+  };
+  function ic(n) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || P.info) + '</svg>';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  function settings() {
+    return Object.assign({ autoscroll: true, wake: true, tts: true, lead: 5, ttsNext: false }, store.get('settings', {}));
+  }
+  var app = $('app');
+  var me = store.get('me', null);
+  var cleanup = [];
+  function onLeave(fn) { cleanup.push(fn); }
+
+  function topbar(title, sub, left, right) {
+    return '<div class="top"><div class="top-in">' + (left || '') +
+      '<h1>' + esc(title) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</h1>' + (right || '') + '</div></div>';
+  }
+  function backBtn(to) { return '<button class="icon-btn" data-go="' + (to || '#/') + '" aria-label="Zurück">' + ic('back') + '</button>'; }
+  function canEdit(b) { return me && b && (b.owner === me.id || me.is_host); }
+  function ownerName(b) { return b.owner ? (b.profiles && b.profiles.name) || '?' : 'Vorlage'; }
+
+  function resChips(d, stone) {
+    var h = '<div class="chips"><span class="chip f">' + d[0] + '</span><span class="chip w">' + d[1] + '</span><span class="chip g">' + d[2] + '</span>' +
+      (stone ? '<span class="chip s">' + d[3] + '</span>' : '') + '</div>';
+    var sum = d[0] + d[1] + d[2] + (stone ? d[3] : 0) || 1;
+    h += '<div class="bar"><i style="width:' + d[0] / sum * 100 + '%;background:var(--food)"></i><i style="width:' + d[1] / sum * 100 +
+      '%;background:var(--wood)"></i><i style="width:' + d[2] / sum * 100 + '%;background:var(--gold)"></i>' +
+      (stone ? '<i style="width:' + d[3] / sum * 100 + '%;background:var(--stone)"></i>' : '') + '</div>';
+    return h;
+  }
+  function itemImg(it) { return it && it.i ? '<img class="item-ic" loading="lazy" alt="" src="' + G.icon(it) + '">' : ''; }
+  function typeIcon(r) {
+    if (r.item) return itemImg(r.item);
+    var s = r.step;
+    return ic(s.type === 'vills' ? 'user' : s.type === 'age' ? 'up' : 'info');
+  }
+
+  // ------------------------------------------------------------------
+  //  Builds-Liste (mit Offline-Kopie)
+  // ------------------------------------------------------------------
+  var buildsCache = store.get('builds', []);
+  function loadBuilds() {
+    return A.builds().then(function (list) { buildsCache = list; store.set('builds', list); return list; });
+  }
+  function getBuild(id) {
+    return A.build(id).then(function (b) {
+      if (!b) throw new Error('Build nicht gefunden (evtl. gelöscht).');
+      return b;
+    }).catch(function (e) {
+      var c = buildsCache.filter(function (x) { return x.id === id; })[0];
+      if (c && !e.status) return c;
+      throw e;
+    });
+  }
+
+  // Runden, die offline beendet wurden, später hochladen
+  function syncPending() {
+    var p = store.get('pendingRuns', []);
+    if (!p.length || !A.loggedIn()) return;
+    var next = p[0];
+    A.saveRun(next).then(function () {
+      store.set('pendingRuns', store.get('pendingRuns', []).slice(1)); syncPending();
+    }).catch(function () {});
+  }
+
+  // ------------------------------------------------------------------
+  //  Anmeldung
+  // ------------------------------------------------------------------
+  function viewLogin(mode) {
+    mode = mode || 'login';
+    var reg = mode === 'register';
+    var h = '<div class="auth"><h1>Build Orders</h1><div class="hint">AoE4-Build-Orders zum Abhaken – zusammen mit deinen Kollegen.</div>' +
+      '<div class="tabs"><button data-mode="login" class="' + (reg ? '' : 'on') + '">Anmelden</button>' +
+      '<button data-mode="register" class="' + (reg ? 'on' : '') + '">Registrieren</button></div>' +
+      '<form id="f">' +
+      (reg ? '<label class="field"><span>Dein Name (sehen die anderen)</span><input type="text" id="name" maxlength="40" required autocomplete="nickname"></label>' : '') +
+      '<label class="field"><span>E-Mail</span><input type="email" id="email" required autocomplete="email"></label>' +
+      '<label class="field"><span>Passwort' + (reg ? ' (mind. 6 Zeichen)' : '') + '</span><input type="password" id="pw" required minlength="6" autocomplete="' + (reg ? 'new-password' : 'current-password') + '"></label>' +
+      (reg ? '<label class="field"><span>Einladungscode (bekommst du vom Host)</span><input type="text" id="inv" required autocapitalize="characters"></label>' : '') +
+      '<div class="err" id="err"></div>' +
+      '<div class="btn-row"><button class="btn primary" style="flex:1" id="go">' + (reg ? 'Konto anlegen' : 'Anmelden') + '</button></div>' +
+      '</form>' + (reg ? '' : '<button class="link" id="forgot">Passwort vergessen?</button>') +
+      '<div class="credit">Spieldaten: AoE4 World · Age of Empires IV © Microsoft</div></div>';
+    app.innerHTML = h;
+    app.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { viewLogin(b.dataset.mode); }; });
+    $('f').onsubmit = function (e) {
+      e.preventDefault();
+      var err = $('err'), btn = $('go'); err.textContent = ''; btn.disabled = true;
+      var email = $('email').value.trim(), pw = $('pw').value;
+      var p = reg ? A.signUp(email, pw, $('name').value.trim(), $('inv').value.trim().toUpperCase())
+        : A.signIn(email, pw).then(function () { return { session: true }; });
+      p.then(function (r) {
+        if (!r.session) {
+          app.innerHTML = '<div class="auth"><h1>Fast geschafft</h1><p>Wir haben dir eine Mail an <b>' + esc(email) +
+            '</b> geschickt. Tipp auf den Link darin, dann kannst du dich anmelden.</p><button class="btn primary" id="ok">Zur Anmeldung</button></div>';
+          $('ok').onclick = function () { viewLogin('login'); };
+          return;
+        }
+        return afterLogin();
+      }).catch(function (e2) { err.textContent = e2.message; btn.disabled = false; });
+    };
+    if (!reg) $('forgot').onclick = function () {
+      $('err').textContent = 'Sag dem Host Bescheid – er kann dein Passwort zurücksetzen lassen.';
+    };
+  }
+  function viewNewPassword() {
+    app.innerHTML = '<div class="auth"><h1>Neues Passwort</h1><label class="field"><span>Neues Passwort (mind. 6 Zeichen)</span>' +
+      '<input type="password" id="pw" minlength="6" autocomplete="new-password"></label><div class="err" id="err"></div>' +
+      '<div class="btn-row"><button class="btn primary" id="go">Speichern</button></div></div>';
+    $('go').onclick = function () {
+      A.updatePassword($('pw').value).then(function () { toast('Passwort geändert ✔'); location.hash = '#/'; route(); })
+        .catch(function (e) { $('err').textContent = e.message; });
+    };
+  }
+  function afterLogin() {
+    return A.me().then(function (p) {
+      me = p; store.set('me', p);
+      syncPending();
+      location.hash = '#/'; route();
+    });
+  }
+
+  // ------------------------------------------------------------------
+  //  Startseite
+  // ------------------------------------------------------------------
+  var homeFilter = 'alle', homeSearch = '';
+  function viewHome() {
+    var h = topbar('Build Orders', me ? 'Hallo ' + me.name : '', '',
+      '<button class="icon-btn" data-go="#/runden" aria-label="Meine Runden">' + ic('chart') + '</button>' +
+      '<button class="icon-btn" data-go="#/einstellungen" aria-label="Einstellungen">' + ic('gear') + '</button>' +
+      '<button class="icon-btn" data-go="#/neu" aria-label="Build erstellen">' + ic('plus') + '</button>');
+    h += '<div class="wrap"><input type="text" class="search" id="q" placeholder="Suchen…" value="' + esc(homeSearch) + '">' +
+      '<div class="filters" id="fl"></div><div id="list"><div class="loading">Lade Builds…</div></div>' +
+      '<div class="btn-row"><button class="btn primary" data-go="#/neu">+ Build erstellen</button></div>' +
+      '<div class="credit">Spieldaten: AoE4 World · Age of Empires IV © Microsoft</div></div>';
+    app.innerHTML = h;
+
+    function render(list) {
+      var civsIn = {};
+      list.forEach(function (b) { civsIn[b.civ] = 1; });
+      var f = '<button class="fchip' + (homeFilter === 'alle' ? ' on' : '') + '" data-f="alle">Alle</button>' +
+        '<button class="fchip' + (homeFilter === 'meine' ? ' on' : '') + '" data-f="meine">Meine</button>';
+      Object.keys(civsIn).sort(function (a, b) { return G.civName(a).localeCompare(G.civName(b), 'de'); }).forEach(function (c) {
+        f += '<button class="fchip' + (homeFilter === c ? ' on' : '') + '" data-f="' + esc(c) + '">' + esc(G.civName(c)) + '</button>';
+      });
+      $('fl').innerHTML = f;
+      $('fl').querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { homeFilter = b.dataset.f; render(list); }; });
+
+      var q = G.norm(homeSearch);
+      var shown = list.filter(function (b) {
+        if (homeFilter === 'meine' && b.owner !== (me && me.id)) return false;
+        if (homeFilter !== 'alle' && homeFilter !== 'meine' && b.civ !== homeFilter) return false;
+        if (q && G.norm(b.title + ' ' + (b.goal || '') + ' ' + G.civName(b.civ) + ' ' + ownerName(b)).indexOf(q) < 0) return false;
+        return true;
+      });
+      var byCiv = {};
+      shown.forEach(function (b) { (byCiv[b.civ] = byCiv[b.civ] || []).push(b); });
+      var out = '';
+      Object.keys(byCiv).sort(function (a, b) { return G.civName(a).localeCompare(G.civName(b), 'de'); }).forEach(function (c) {
+        out += '<div class="civ-head">' + esc(G.civName(c)) + '</div>';
+        byCiv[c].forEach(function (b) {
+          var ps = store.get('play.' + b.id, null);
+          var n = ps ? Object.keys(ps.done || {}).length : 0;
+          out += '<button class="build-card" data-go="#/b/' + b.id + '"><div style="min-width:0">' +
+            '<div class="t">' + esc(b.title) + (b.owner === (me && me.id) ? '<span class="tag me">meins</span>' : '') + '</div>' +
+            (b.goal ? '<div class="g">' + esc(b.goal) + '</div>' : '') +
+            '<div class="by">von ' + esc(ownerName(b)) + '</div></div>' +
+            (n ? '<div class="p">' + n + ' ✔</div>' : '') + '</button>';
+        });
+      });
+      $('list').innerHTML = out || '<div class="empty">Keine Builds gefunden.</div>';
+    }
+    $('q').oninput = function (e) { homeSearch = e.target.value; render(buildsCache); };
+    G.loadCivs().then(function () {
+      if (buildsCache.length) render(buildsCache);
+      return loadBuilds().then(render);
+    }).catch(function (e) {
+      if (e.status === 401) return logout();
+      if (buildsCache.length) { render(buildsCache); toast('Offline – zeige gespeicherte Builds'); }
+      else $('list').innerHTML = '<div class="empty">Keine Verbindung. ' + esc(e.message) + '</div>';
+    });
+  }
+
+  // ------------------------------------------------------------------
+  //  Sprachansage
+  // ------------------------------------------------------------------
+  var voice = null;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return;
+    var vs = speechSynthesis.getVoices().filter(function (v) { return /^de/i.test(v.lang); });
+    voice = vs.filter(function (v) { return /google|neural|natural|anna|helena|katja/i.test(v.name); })[0] || vs[0] || null;
+  }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text) {
+    if (!('speechSynthesis' in window) || !text) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE'; if (voice) u.voice = voice; u.rate = 1.05;
+    speechSynthesis.speak(u);
+  }
+
+  // Bildschirm anlassen
+  var wakeLock = null;
+  function wantWake(on) {
+    if (!('wakeLock' in navigator)) return;
+    if (on && settings().wake) {
+      if (!wakeLock) navigator.wakeLock.request('screen').then(function (l) {
+        wakeLock = l; l.addEventListener('release', function () { wakeLock = null; });
+      }).catch(function () {});
+    } else if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+  }
+
+  // ------------------------------------------------------------------
+  //  Spielansicht
+  // ------------------------------------------------------------------
+  function viewPlay(id) {
+    app.innerHTML = topbar('Lade…', '', backBtn()) + '<div class="loading">Lade Build…</div>';
+    Promise.all([getBuild(id), G.loadCivs()]).then(function (r) {
+      var b = r[0];
+      return G.loadCiv(b.civ).then(function (civ) { renderPlay(b, civ); });
+    }).catch(function (e) {
+      app.innerHTML = topbar('Fehler', '', backBtn()) + '<div class="wrap"><div class="empty">' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  function renderPlay(b, civ) {
+    var calc = G.compute(b, civ), rows = calc.rows, stone = calc.usesStone;
+    var d = b.data || {};
+    var key = 'play.' + b.id;
+    var st = store.get(key, { done: {}, start: null, acc: 0 });
+    function saveSt() { store.set(key, st); }
+    function elapsed() { return st.acc + (st.start ? (Date.now() - st.start) / 1000 : 0); }
+
+    var right = '<button class="icon-btn" data-go="#/runden/' + b.id + '" aria-label="Meine Runden">' + ic('chart') + '</button>' +
+      (canEdit(b) ? '<button class="icon-btn" data-go="#/edit/' + b.id + '" aria-label="Bearbeiten">' + ic('edit') + '</button>'
+        : '<button class="icon-btn" data-go="#/kopie/' + b.id + '" aria-label="Kopieren">' + ic('copy') + '</button>');
+    var h = topbar(b.title, G.civName(b.civ) + ' · von ' + ownerName(b), backBtn(), right);
+    h += '<div class="wrap">';
+    var rules = (d.rules || []).filter(Boolean);
+    if (rules.length || b.goal) {
+      h += '<div class="rules">' + rules.map(function (t, i) {
+        return '<div class="rule"><div class="rt">' + ic('house') + 'Regel ' + (i + 1) + '</div><div class="rx">' + esc(t) + '</div></div>';
+      }).join('') + (b.goal ? '<div class="rule"><div class="rt">' + ic('target') + 'Ziel</div><div class="rx">' + esc(b.goal) + '</div></div>' : '') + '</div>';
+    }
+    h += '<div class="legend"><span><span class="chip f">E</span>Essen</span><span><span class="chip w">H</span>Holz</span><span><span class="chip g">G</span>Gold</span>' +
+      (stone ? '<span><span class="chip s">S</span>Stein</span>' : '') + '<span>Zeile antippen = abhaken · ▶ startet die Runde</span></div>';
+
+    if (!rows.length || !rows[0].section) h += '<div class="sec-head">' + ic('moon') + '<b>Dunkle Zeit</b></div>';
+    rows.forEach(function (r) {
+      if (r.section) { h += '<div class="sec-head">' + ic(/angriff|push|attack/i.test(r.step.text) ? 'swords' : r.age > 1 ? 'up' : 'moon') + '<b>' + esc(r.step.text) + '</b></div>'; return; }
+      var s = r.step;
+      h += '<button class="step' + (s.key ? ' key' : '') + '" data-n="' + r.n + '">' +
+        '<span class="box">' + ic('check') + '</span>' +
+        '<span class="lab">' + esc(r.label || '') + (r.t != null ? '<small>~' + G.fmt(r.t) + '</small>' : '') + '</span>' +
+        '<span class="txt">' + typeIcon(r) + '<span class="tx"><span>' + esc(r.main) + '</span>' + (r.note ? '<span class="nt">' + esc(r.note) + '</span>' : '') + '</span></span>' +
+        '<div class="res">' + resChips(r.dist, stone) + '</div></button>';
+    });
+    var checks = d.checks || [];
+    if (checks.length) {
+      h += '<div class="checks">' + checks.map(function (c, i) {
+        return '<div class="check" data-ci="' + i + '"><div class="ct">Check ' + G.fmt(c.t) + '</div><div>' + esc(c.text) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="actions"><button class="btn small" id="resetAll">' + 'Alles zurücksetzen</button>' +
+      '<button class="btn small" id="ttsBtn">' + (settings().tts ? '🔊 Ansage an' : '🔇 Ansage aus') + '</button></div></div>';
+    h += '<div class="dock"><div class="dock-in">' +
+      '<div class="prog"><div class="pt" id="pt"></div><div class="pb"><i id="pb"></i></div></div>' +
+      '<div class="timer" id="timer"><span class="tv" id="tv">0:00</span><button id="tPlay" aria-label="Start/Pause"></button></div>' +
+      '<button class="end-btn" id="endBtn" hidden>Fertig</button>' +
+      '</div></div>';
+    app.innerHTML = h;
+
+    var stepEls = app.querySelectorAll('.step');
+    var byN = {}; rows.forEach(function (r) { if (!r.section) byN[r.n] = r; });
+    var announced = {}, lastSec = 0;
+
+    function nextRow() {
+      for (var i = 0; i < calc.count; i++) if (st.done[i] == null) return byN[i];
+      return null;
+    }
+    function refresh(scroll) {
+      var n = 0, nextEl = null;
+      stepEls.forEach(function (el) {
+        var dn = st.done[el.dataset.n] != null;
+        el.classList.toggle('done', dn); el.classList.remove('next');
+        if (dn) n++; else if (!nextEl) nextEl = el;
+      });
+      if (nextEl) nextEl.classList.add('next');
+      $('pt').textContent = n + ' von ' + calc.count + ' Schritten' + (n === calc.count && n ? ' – fertig 💪' : '');
+      $('pb').style.width = (calc.count ? n / calc.count * 100 : 0) + '%';
+      if (scroll && nextEl && settings().autoscroll) {
+        var rc = nextEl.getBoundingClientRect();
+        if (rc.top < 90 || rc.bottom > window.innerHeight - 110)
+          window.scrollTo({ top: window.scrollY + rc.top - window.innerHeight * 0.35, behavior: 'smooth' });
+      }
+      tick();
+    }
+    stepEls.forEach(function (el) {
+      el.addEventListener('click', function () {
+        var k = el.dataset.n;
+        if (st.done[k] != null) delete st.done[k];
+        else st.done[k] = (st.start || st.acc) ? Math.round(elapsed()) : -1;
+        saveSt();
+        if (navigator.vibrate) navigator.vibrate(12);
+        var nowDone = st.done[k] != null;
+        refresh(nowDone);
+        if (nowDone && settings().tts && settings().ttsNext) { var nx = nextRow(); if (nx) say('Als nächstes: ' + G.speechText(nx)); }
+      });
+    });
+
+    function tick() {
+      var sec = elapsed(), running = !!st.start, active = sec > 0;
+      $('tv').textContent = G.fmt(sec);
+      $('timer').classList.toggle('run', running);
+      $('tPlay').innerHTML = ic(running ? 'pause' : 'play');
+      $('endBtn').hidden = !active;
+      stepEls.forEach(function (el) {
+        var r = byN[el.dataset.n], old = el.querySelector('.due');
+        if (old) old.remove();
+        if (!active || st.done[r.n] != null || r.t == null) return;
+        if (sec >= r.t + 45) el.insertAdjacentHTML('beforeend', '<span class="due late">spät</span>');
+        else if (sec >= r.t - 15) el.insertAdjacentHTML('beforeend', '<span class="due">jetzt</span>');
+      });
+      app.querySelectorAll('.check').forEach(function (el) {
+        var c = checks[el.dataset.ci]; el.classList.toggle('hit', active && Math.abs(sec - c.t) <= 30);
+      });
+      // Ansagen
+      if (sec < lastSec - 2) announced = {};
+      if (running && settings().tts) {
+        var lead = +settings().lead || 0;
+        rows.forEach(function (r) {
+          if (r.section || r.t == null || announced['s' + r.n] || st.done[r.n] != null) return;
+          if (sec >= r.t - lead && sec < r.t + 20) { announced['s' + r.n] = 1; say(G.speechText(r)); }
+          else if (sec >= r.t + 20) announced['s' + r.n] = 1;
+        });
+        checks.forEach(function (c, i) {
+          if (announced['c' + i]) return;
+          if (sec >= c.t && sec < c.t + 20) { announced['c' + i] = 1; say('Check: ' + c.text); }
+          else if (sec >= c.t + 20) announced['c' + i] = 1;
+        });
+      }
+      lastSec = sec;
+    }
+    // Bereits vergangene Ansagen nicht nachholen
+    (function () { var sec = elapsed(); rows.forEach(function (r) { if (r.t != null && sec > r.t - (+settings().lead || 0)) announced['s' + r.n] = 1; });
+      checks.forEach(function (c, i) { if (sec > c.t) announced['c' + i] = 1; }); lastSec = sec; })();
+
+    $('tPlay').onclick = function () {
+      if (st.start) { st.acc = elapsed(); st.start = null; }
+      else { st.start = Date.now(); if (settings().tts) say(st.acc ? 'Weiter' : 'Los geht\'s'); }
+      saveSt(); tick();
+    };
+    $('tv').onclick = function () {
+      var v = prompt('Spielzeit setzen (z. B. 3:45):', G.fmt(elapsed()));
+      var s = G.parseTime(v); if (s == null) return;
+      st.acc = s; if (st.start) st.start = Date.now();
+      announced = {}; rows.forEach(function (r) { if (r.t != null && s > r.t) announced['s' + r.n] = 1; });
+      saveSt(); tick();
+    };
+    function resetAll(ask) {
+      if (ask && !confirm('Alle Haken und den Timer zurücksetzen? (Nicht gespeicherte Runde geht verloren)')) return;
+      st = { done: {}, start: null, acc: 0 }; saveSt(); announced = {};
+      window.scrollTo({ top: 0, behavior: 'smooth' }); refresh(false);
+    }
+    $('resetAll').onclick = function () { resetAll(true); };
+    $('ttsBtn').onclick = function () {
+      var s = settings(); s.tts = !s.tts; store.set('settings', s);
+      $('ttsBtn').textContent = s.tts ? '🔊 Ansage an' : '🔇 Ansage aus';
+      if (s.tts) say('Ansage an');
+    };
+    $('endBtn').onclick = function () {
+      if (st.start) { st.acc = elapsed(); st.start = null; saveSt(); tick(); }
+      openSheet('<h3>Runde beenden</h3><div class="hint">Die Runde wird gespeichert und ausgewertet: was war pünktlich, was zu spät.</div>' +
+        '<label class="field"><span>Notiz (optional), z. B. „Gegner hat früh angegriffen“</span><textarea id="rnote" style="min-height:80px"></textarea></label>' +
+        '<div class="btn-row"><button class="btn primary" id="rsave">Speichern & auswerten</button><button class="btn" id="rdrop">Verwerfen</button><button class="btn" data-close>Weiterspielen</button></div>',
+        function (sh) {
+          sh.querySelector('#rsave').onclick = function () {
+            var run = {
+              build_id: b.id, build_title: b.title, civ: b.civ, duration: Math.round(elapsed()),
+              note: sh.querySelector('#rnote').value.trim() || null,
+              steps: rows.filter(function (r) { return !r.section; }).map(function (r) {
+                var dn = st.done[r.n];
+                return { n: r.n, label: r.label || '', text: r.main + (r.note ? ' – ' + r.note : ''), type: r.step.type,
+                  key: !!r.step.key, planned: r.t, ideal: r.ideal == null ? null : r.ideal, done_at: dn == null || dn < 0 ? null : dn, checked: dn != null };
+              })
+            };
+            this.disabled = true;
+            A.saveRun(run).then(function (saved) {
+              closeSheet(); resetAll(false); location.hash = '#/run/' + saved.id;
+            }).catch(function (e) {
+              if (!e.status) {
+                var pend = store.get('pendingRuns', []); pend.push(run); store.set('pendingRuns', pend);
+                closeSheet(); resetAll(false); toast('Offline – Runde wird später hochgeladen');
+              } else { toast(e.message); }
+            });
+          };
+          sh.querySelector('#rdrop').onclick = function () { if (confirm('Runde wirklich verwerfen?')) { closeSheet(); resetAll(false); } };
+        });
+    };
+
+    var iv = setInterval(tick, 500);
+    onLeave(function () { clearInterval(iv); wantWake(false); });
+    function vis() { if (document.visibilityState === 'visible') wantWake(true); }
+    document.addEventListener('visibilitychange', vis);
+    onLeave(function () { document.removeEventListener('visibilitychange', vis); });
+    wantWake(true);
+    refresh(false);
+  }
+
+  // ------------------------------------------------------------------
+  //  Unteres Fenster (Sheet)
+  // ------------------------------------------------------------------
+  function openSheet(html, init) {
+    closeSheet();
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg'; bg.id = 'sheet';
+    bg.innerHTML = '<div class="sheet">' + html + '</div>';
+    bg.addEventListener('click', function (e) { if (e.target === bg || e.target.closest('[data-close]')) closeSheet(); });
+    document.body.appendChild(bg);
+    document.body.style.overflow = 'hidden';
+    if (init) init(bg.querySelector('.sheet'));
+  }
+  function closeSheet() {
+    var s = $('sheet'); if (s) s.remove();
+    document.body.style.overflow = '';
+  }
+
+  // ------------------------------------------------------------------
+  //  Editor
+  // ------------------------------------------------------------------
+  function viewEditor(mode, id) {
+    app.innerHTML = topbar('Lade…', '', backBtn()) + '<div class="loading">Lade…</div>';
+    var p = id ? getBuild(id) : Promise.resolve(null);
+    Promise.all([p, G.loadCivs()]).then(function (r) {
+      var src = r[0], civs = r[1];
+      var w;
+      if (src) {
+        w = JSON.parse(JSON.stringify({ civ: src.civ, title: src.title, goal: src.goal || '', data: src.data || {} }));
+        if (mode === 'copy') w.title = (w.title + ' (Kopie)').slice(0, 80);
+      } else {
+        var last = store.get('lastCiv', civs[0].slug);
+        w = { civ: last, title: '', goal: '', data: { v: 2, start: [6, 0, 0, 0], rules: [], checks: [], steps: [] } };
+      }
+      w.data.v = 2; w.data.steps = w.data.steps || []; w.data.start = w.data.start || [6, 0, 0, 0];
+      var draftKey = 'draft.' + (mode === 'edit' ? id : 'neu');
+      var draft = store.get(draftKey, null);
+      if (draft && mode !== 'copy' && confirm('Es gibt einen nicht gespeicherten Entwurf. Weitermachen?')) w = draft;
+      else store.del(draftKey);
+      G.loadCiv(w.civ).then(function (civ) { renderEditor(mode, id, src, w, civ, civs, draftKey); });
+    }).catch(function (e) {
+      app.innerHTML = topbar('Fehler', '', backBtn()) + '<div class="wrap"><div class="empty">' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  function renderEditor(mode, id, src, w, civ, civs, draftKey) {
+    var title = mode === 'edit' ? 'Build bearbeiten' : mode === 'copy' ? 'Build kopieren' : 'Neuer Build';
+    var h = topbar(title, '', backBtn(mode === 'edit' ? '#/b/' + id : '#/'), '');
+    h += '<div class="wrap">';
+    h += '<label class="field"><span>Zivilisation</span><select id="civ">' + civs.map(function (c) {
+      return '<option value="' + c.slug + '"' + (c.slug === w.civ ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('') + '</select></label>';
+    h += '<label class="field"><span>Name des Builds</span><input type="text" id="title" maxlength="80" value="' + esc(w.title) + '" placeholder="z. B. Fast Castle Boom"></label>';
+    h += '<label class="field"><span>Ziel (optional)</span><input type="text" id="goal" value="' + esc(w.goal) + '" placeholder="z. B. ~9:30: 25 Einheiten + 3 Rammen"></label>';
+    h += '<div class="field"><span>Start-Vills (Essen / Holz / Gold / Stein)</span><div class="start4">' +
+      ['Essen', 'Holz', 'Gold', 'Stein'].map(function (n, i) {
+        return '<input type="number" min="0" max="20" inputmode="numeric" data-start="' + i + '" value="' + (w.data.start[i] || 0) + '" aria-label="' + n + '">';
+      }).join('') + '</div></div>';
+    h += '<div class="civ-head" style="display:flex;align-items:center;justify-content:space-between">Schritte <span id="cnt"></span></div>';
+    h += '<div class="btn-row" style="margin-top:0"><button class="btn primary" id="addStep">+ Schritt</button>' +
+      '<button class="btn" id="quick">' + '🎤 Schnelleingabe / Sprechen</button></div>';
+    h += '<div id="steps"></div>';
+    h += '<div class="btn-row"><button class="btn" id="addStep2">+ Schritt</button><button class="btn" id="addSec">+ Abschnitt</button></div>';
+    h += '<label class="field"><span>Regeln, eine pro Zeile (optional)</span><textarea id="rules" style="min-height:80px" placeholder="DZ baut immer Vills&#10;3 unter Limit = Haus">' +
+      esc((w.data.rules || []).join('\n')) + '</textarea></label>';
+    h += '<label class="field"><span>Kontrollpunkte, pro Zeile „Zeit Text“ (optional)</span><textarea id="checks" style="min-height:80px" placeholder="5:00 ~21 Vills, 2 Schießstände&#10;7:00 ~28 Vills">' +
+      esc((w.data.checks || []).map(function (c) { return G.fmt(c.t) + ' ' + c.text; }).join('\n')) + '</textarea></label>';
+    h += '<div class="err" id="err"></div><div class="btn-row"><button class="btn primary" id="save">Speichern</button>' +
+      (mode === 'edit' && src && canEdit(src) ? '<button class="btn danger" id="del">Build löschen</button>' : '') + '</div></div>';
+    app.innerHTML = h;
+
+    function sync() {
+      w.civ = $('civ').value; w.title = $('title').value; w.goal = $('goal').value;
+      app.querySelectorAll('[data-start]').forEach(function (inp) { w.data.start[+inp.dataset.start] = Math.max(0, parseInt(inp.value, 10) || 0); });
+      w.data.rules = $('rules').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      w.data.checks = $('checks').value.split('\n').map(function (l) {
+        var m = l.trim().match(/^(\d{1,2}:\d{2})\s+(.+)$/); return m ? { t: G.parseTime(m[1]), text: m[2] } : null;
+      }).filter(Boolean);
+      store.set(draftKey, w);
+    }
+    ['title', 'goal', 'rules', 'checks'].forEach(function (k) { $(k).addEventListener('input', sync); });
+    app.querySelectorAll('[data-start]').forEach(function (i) { i.addEventListener('input', function () { sync(); renderSteps(); }); });
+    $('civ').onchange = function () {
+      sync(); store.set('lastCiv', w.civ);
+      G.loadCiv(w.civ).then(function (c) {
+        civ = c;
+        var missing = w.data.steps.filter(function (s) { return s.item && !c.byId[s.item]; }).length;
+        if (missing) toast(missing + ' Schritte passen nicht zu dieser Zivilisation – bitte prüfen');
+        renderSteps();
+      });
+    };
+
+    function renderSteps() {
+      var calc = G.compute(w, civ), html = '';
+      calc.rows.forEach(function (r) {
+        var s = r.step;
+        if (r.section) {
+          html += '<button class="estep sec" data-i="' + r.i + '"><span class="em"><b>' + esc(s.text || 'Abschnitt') + '</b><small>Abschnitt</small></span></button>';
+          return;
+        }
+        var bad = s.item && !civ.byId[s.item];
+        html += '<button class="estep' + (s.key ? ' key' : '') + '" data-i="' + r.i + '"><span class="et">' + (r.t != null ? G.fmt(r.t) : '–') + '</span>' +
+          typeIcon(r) + '<span class="em">' + (s.key ? '⭐ ' : '') + esc(r.main || '(leer)') + (bad ? ' ⚠️' : '') +
+          '<small>' + esc([r.label, r.note].filter(Boolean).join(' · ')) + '</small></span>' +
+          '<span class="chips"><span class="chip f">' + r.dist[0] + '</span><span class="chip w">' + r.dist[1] + '</span><span class="chip g">' + r.dist[2] + '</span></span></button>';
+      });
+      $('steps').innerHTML = html || '<div class="empty">Noch keine Schritte. Tipp auf „+ Schritt“ oder sprich sie ein.</div>';
+      $('cnt').textContent = calc.count ? calc.count + ' Schritte' : '';
+      $('steps').querySelectorAll('[data-i]').forEach(function (el) {
+        el.onclick = function () { editStep(+el.dataset.i); };
+      });
+    }
+    function lastTime(before) {
+      var t = null;
+      for (var i = 0; i < Math.min(before, w.data.steps.length); i++) if (typeof w.data.steps[i].t === 'number') t = w.data.steps[i].t;
+      return t;
+    }
+
+    // ---------- einen Schritt bearbeiten ----------
+    function editStep(i, isNew) {
+      var s = JSON.parse(JSON.stringify(w.data.steps[i]));
+      function body() {
+        var types = [['vills', 'Vills'], ['build', 'Bauen'], ['train', 'Ausbilden'], ['tech', 'Forschen'], ['age', 'Aufstieg'], ['text', 'Text'], ['section', 'Abschnitt']];
+        var hh = '<h3>' + (isNew ? 'Neuer Schritt' : 'Schritt bearbeiten') + '</h3>';
+        hh += '<div class="seg" id="types">' + types.map(function (t) {
+          return '<button data-t="' + t[0] + '" class="' + (s.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+        }).join('') + '</div>';
+        if (s.type === 'section') {
+          hh += '<label class="field"><span>Überschrift</span><input type="text" id="stext" value="' + esc(s.text || '') + '" placeholder="z. B. Feudalzeit, Angriff"></label>';
+        } else {
+          hh += '<div class="field"><span>Ab wann? (Spielzeit, leer = keine feste Zeit)</span><div class="timebox">' +
+            '<button class="btn" data-dt="-10">−10</button><input type="text" inputmode="numeric" id="stime" placeholder="m:ss" value="' + (typeof s.t === 'number' ? G.fmt(s.t) : '') + '">' +
+            '<button class="btn" data-dt="10">+10</button><button class="btn small" id="noTime" style="width:auto">keine</button></div></div>';
+          if (s.type === 'vills') {
+            hh += '<div class="field"><span>Was?</span><div class="seg" id="vmode"><button data-m="new" class="' + (!s.from ? 'on' : '') + '">Neue Vills</button>' +
+              '<button data-m="move" class="' + (s.from ? 'on' : '') + '">Vills umsetzen</button></div></div>';
+            hh += '<div class="field"><span>Wie viele?</span><div class="counter"><button class="btn" data-c="-1">−</button><b id="cval">' + (s.count || 1) + '</b><button class="btn" data-c="1">+</button></div></div>';
+            if (s.from) hh += '<div class="field"><span>Von</span>' + resSeg('from', s.from) + '</div>';
+            hh += '<div class="field"><span>' + (s.from ? 'Nach' : 'Auf') + '</span>' + resSeg('to', s.to) + '</div>';
+            if (!s.from) hh += '<div class="field"><span>Baut vorher ein Gebäude? (optional)</span>' + pickerHtml('b', true) + '</div>';
+          } else if (s.type === 'text') {
+            hh += '<label class="field"><span>Was ist zu tun?</span><textarea id="stext" style="min-height:80px">' + esc(s.text || '') + '</textarea></label>';
+          } else {
+            if (s.type === 'build' || s.type === 'train')
+              hh += '<div class="field"><span>Anzahl</span><div class="counter"><button class="btn" data-c="-1">−</button><b id="cval">' + (s.count || 1) + '</b><button class="btn" data-c="1">+</button></div></div>';
+            hh += '<div class="field"><span>' + ({ build: 'Gebäude', train: 'Einheit', tech: 'Technologie', age: 'Wahrzeichen / Flügel (optional)' }[s.type]) + '</span>' +
+              pickerHtml(s.type === 'build' ? 'b' : s.type === 'train' ? 'u' : s.type === 'tech' ? 't' : 'age', s.type === 'age') + '</div>';
+          }
+          if (s.type !== 'text') hh += '<label class="field"><span>Hinweis (optional)</span><input type="text" id="stext" value="' + esc(s.text || '') + '" placeholder="z. B. 1 Holz-Vill baut sie"></label>';
+          hh += '<label class="switch">⭐ Wichtiger Moment (grau hinterlegt)<input type="checkbox" id="skey"' + (s.key ? ' checked' : '') + '></label>';
+        }
+        hh += '<div class="btn-row"><button class="btn primary" id="sok">Fertig</button>' +
+          (isNew ? '' : '<button class="btn" id="sup">↑</button><button class="btn" id="sdown">↓</button><button class="btn" id="sdup">Doppeln</button>') +
+          '<button class="btn danger" id="sdel">' + (isNew ? 'Abbrechen' : 'Löschen') + '</button></div>';
+        return hh;
+      }
+      function resSeg(field, val) {
+        return '<div class="seg res" data-res="' + field + '">' + G.RES.map(function (r) {
+          return '<button data-r="' + r + '" class="' + r + (val === r ? ' on' : '') + '">' + G.RES_DE[r] + '</button>';
+        }).join('') + '</div>';
+      }
+      function pickerHtml(kind, optional) {
+        var sel = s.item ? civ.byId[s.item] : null;
+        return '<input type="text" class="inp" id="psearch" placeholder="Suchen…" autocomplete="off">' +
+          (sel ? '<div class="hint" style="margin-top:6px">Gewählt: <b>' + esc(sel.n) + '</b>' + (optional ? ' <button class="link" id="pclear">entfernen</button>' : '') + '</div>' : '') +
+          '<div class="picker" id="plist" data-kind="' + kind + '"></div>';
+      }
+      function fillPicker(sh) {
+        var pl = sh.querySelector('#plist'); if (!pl) return;
+        var kind = pl.dataset.kind, q = G.norm((sh.querySelector('#psearch') || {}).value || '');
+        var items = civ.items.filter(function (it) {
+          if (q) return G.norm(it.n + ' ' + it.e).indexOf(q) >= 0 && (kind === 'age' || it.t === kind);
+          if (kind === 'age') return it.lm || (it.t === 't' && /wing|age-up|aufstieg/i.test(it.id));
+          return it.t === kind;
+        });
+        var html = '', lastAge = 0;
+        items.slice().sort(function (a, b) { return a.a - b.a || a.n.localeCompare(b.n, 'de'); }).forEach(function (it) {
+          if (it.a !== lastAge) { lastAge = it.a; html += '<div class="agehead">' + (G.AGE_DE[it.a] || 'Zeitalter ' + it.a) + '</div>'; }
+          var c = it.c, cost = [c[0] && c[0] + ' E', c[1] && c[1] + ' H', c[2] && c[2] + ' G', c[3] && c[3] + ' S'].filter(Boolean).join(' · ');
+          html += '<button class="pick' + (s.item === it.id ? ' on' : '') + '" data-id="' + it.id + '">' + itemImg(it) +
+            '<span class="pm">' + esc(it.n) + '<div class="pc">' + esc(cost || '—') + (it.tm ? ' · ' + Math.round(it.tm) + ' s' : '') + '</div></span></button>';
+        });
+        pl.innerHTML = html || '<div class="empty">Nichts gefunden</div>';
+        pl.querySelectorAll('[data-id]').forEach(function (bt) {
+          bt.onclick = function () { s.item = bt.dataset.id; readFields(sh); redraw(sh); };
+        });
+        var on = pl.querySelector('.pick.on'); if (on && !q) pl.scrollTop = on.offsetTop - 40;
+      }
+      function readFields(sh) {
+        var t = sh.querySelector('#stime'); if (t) { var v = G.parseTime(t.value); if (v == null) delete s.t; else s.t = v; }
+        var tx = sh.querySelector('#stext'); if (tx) { if (tx.value.trim()) s.text = tx.value.trim(); else delete s.text; }
+        var k = sh.querySelector('#skey'); if (k) { if (k.checked) s.key = true; else delete s.key; }
+      }
+      function redraw(sh) {
+        var top = sh.scrollTop;
+        sh.innerHTML = body(); wire(sh); sh.scrollTop = top;
+      }
+      function wire(sh) {
+        sh.querySelectorAll('#types [data-t]').forEach(function (bt) {
+          bt.onclick = function () {
+            readFields(sh); var nt = bt.dataset.t;
+            if (nt !== s.type) {
+              var keep = { type: nt, t: s.t, text: s.text, key: s.key };
+              if (nt === 'vills') { keep.count = 1; keep.to = 'wood'; }
+              if (nt === 'text' || nt === 'section') delete keep.t;
+              if (nt === 'section') delete keep.key;
+              s = JSON.parse(JSON.stringify(keep));
+            }
+            redraw(sh);
+          };
+        });
+        sh.querySelectorAll('[data-dt]').forEach(function (bt) {
+          bt.onclick = function () {
+            var inp = sh.querySelector('#stime'), v = G.parseTime(inp.value);
+            if (v == null) v = lastTime(i) || 0;
+            inp.value = G.fmt(Math.max(0, v + (+bt.dataset.dt)));
+          };
+        });
+        var nt = sh.querySelector('#noTime'); if (nt) nt.onclick = function () { sh.querySelector('#stime').value = ''; };
+        sh.querySelectorAll('[data-c]').forEach(function (bt) {
+          bt.onclick = function () { s.count = Math.max(1, Math.min(60, (s.count || 1) + (+bt.dataset.c))); sh.querySelector('#cval').textContent = s.count; };
+        });
+        sh.querySelectorAll('#vmode [data-m]').forEach(function (bt) {
+          bt.onclick = function () {
+            readFields(sh);
+            if (bt.dataset.m === 'move') { s.from = s.to === 'food' ? 'wood' : 'food'; delete s.item; } else delete s.from;
+            redraw(sh);
+          };
+        });
+        sh.querySelectorAll('[data-res]').forEach(function (seg) {
+          seg.querySelectorAll('[data-r]').forEach(function (bt) {
+            bt.onclick = function () {
+              s[seg.dataset.res] = bt.dataset.r;
+              seg.querySelectorAll('[data-r]').forEach(function (x) { x.classList.toggle('on', x === bt); });
+            };
+          });
+        });
+        var ps = sh.querySelector('#psearch'); if (ps) ps.oninput = function () { fillPicker(sh); };
+        var pc = sh.querySelector('#pclear'); if (pc) pc.onclick = function () { readFields(sh); delete s.item; redraw(sh); };
+        fillPicker(sh);
+        sh.querySelector('#sok').onclick = function () {
+          readFields(sh);
+          if ((s.type === 'build' || s.type === 'train' || s.type === 'tech') && !s.item) { toast('Bitte etwas aus der Liste wählen'); return; }
+          if (s.type === 'vills' && !s.to) { toast('Bitte Rohstoff wählen'); return; }
+          if ((s.type === 'text' || s.type === 'section') && !s.text) { toast('Bitte Text eingeben'); return; }
+          if (s.count === 1 && s.type !== 'vills') delete s.count;
+          delete s._new;
+          w.data.steps[i] = s; store.set(draftKey, w); closeSheet(); renderSteps();
+        };
+        sh.querySelector('#sdel').onclick = function () {
+          if (!isNew && !confirm('Schritt löschen?')) return;
+          w.data.steps.splice(i, 1); store.set(draftKey, w); closeSheet(); renderSteps();
+        };
+        if (!isNew) {
+          sh.querySelector('#sup').onclick = function () { move(-1); };
+          sh.querySelector('#sdown').onclick = function () { move(1); };
+          sh.querySelector('#sdup').onclick = function () {
+            readFields(sh); w.data.steps[i] = s; w.data.steps.splice(i + 1, 0, JSON.parse(JSON.stringify(s)));
+            store.set(draftKey, w); closeSheet(); renderSteps(); toast('Verdoppelt');
+          };
+        }
+        function move(dir) {
+          readFields(sh); var j = i + dir;
+          if (j < 0 || j >= w.data.steps.length) return;
+          w.data.steps[i] = w.data.steps[j]; w.data.steps[j] = s; store.set(draftKey, w); closeSheet(); renderSteps();
+        }
+      }
+      openSheet(body(), wire);
+      if (isNew) {
+        var sh = document.querySelector('.sheet'); var origDel = sh.querySelector('#sdel');
+        // Abbrechen bei neuem Schritt: Platzhalter wieder entfernen
+        origDel.onclick = function () { w.data.steps.splice(i, 1); closeSheet(); renderSteps(); };
+        document.getElementById('sheet').addEventListener('click', function (e) {
+          if (e.target.id === 'sheet' && w.data.steps[i] && w.data.steps[i]._new) { w.data.steps.splice(i, 1); renderSteps(); }
+        });
+      }
+    }
+    function addStep(type) {
+      sync();
+      var t = lastTime(w.data.steps.length);
+      var s = type === 'section' ? { type: 'section', text: '' } : { type: 'vills', count: 1, to: 'wood' };
+      if (type !== 'section' && t != null) s.t = t;
+      s._new = true;
+      w.data.steps.push(s);
+      editStep(w.data.steps.length - 1, true);
+    }
+    $('addStep').onclick = function () { addStep(); };
+    $('addStep2').onclick = function () { addStep(); };
+    $('addSec').onclick = function () { addStep('section'); };
+
+    // ---------- Schnelleingabe + Mikrofon ----------
+    $('quick').onclick = function () {
+      sync();
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      openSheet('<h3>Schnelleingabe</h3><div class="hint">Schreib oder sprich, eine Anweisung pro Zeile bzw. mit „dann“ getrennt. Beispiele:<br>' +
+        '<i>„nach 10 Sekunden 2 Vills auf Holz“, „bei 1:00 Haus bauen“, „bei Minute 3 Aufstieg“, „3 Vills von Essen auf Gold“, „Schmiede bauen dann Pfeil mit Stahlspitze“</i></div>' +
+        '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><textarea id="qtext" style="min-height:140px;flex:1" placeholder="Hier schreiben oder 🎤 drücken"></textarea>' +
+        (SR ? '<button class="mic" id="micBtn" aria-label="Sprechen">' + ic('mic') + '</button>' : '') + '</div>' +
+        (SR ? '' : '<div class="hint" style="margin-top:6px">Tipp: Dein Browser kann hier nicht direkt zuhören – nimm das Mikrofon auf der Handy-Tastatur.</div>') +
+        '<div class="btn-row"><button class="btn" id="qparse">Erkennen</button><button class="btn" data-close>Abbrechen</button></div>' +
+        '<div class="preview" id="qprev"></div>',
+        function (sh) {
+          var rec = null, parsed = [];
+          function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
+          if (SR) {
+            sh.querySelector('#micBtn').onclick = function () {
+              var btn = this;
+              if (rec) { stopRec(); return; }
+              rec = new SR(); rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = false;
+              rec.onresult = function (e) {
+                var ta = sh.querySelector('#qtext');
+                for (var k = e.resultIndex; k < e.results.length; k++) if (e.results[k].isFinal) {
+                  ta.value += (ta.value && !/\n$/.test(ta.value) ? '\n' : '') + e.results[k][0].transcript.trim();
+                }
+              };
+              rec.onerror = function (e) { if (e.error === 'not-allowed') toast('Mikrofon nicht erlaubt – in den Browser-Einstellungen freigeben'); };
+              rec.onend = function () { rec = null; btn.classList.remove('on'); };
+              try { rec.start(); btn.classList.add('on'); } catch (e) { rec = null; }
+            };
+          }
+          sh.querySelector('#qparse').onclick = function () {
+            stopRec();
+            parsed = G.parseText(sh.querySelector('#qtext').value, civ);
+            if (!parsed.length) { sh.querySelector('#qprev').innerHTML = '<div class="empty">Nichts erkannt.</div>'; return; }
+            var tmp = { data: { start: w.data.start, steps: w.data.steps.concat(parsed) } };
+            var rows = G.compute(tmp, civ).rows.slice(w.data.steps.length);
+            sh.querySelector('#qprev').innerHTML = '<div class="hint">Erkannt – bitte prüfen. Feinheiten kannst du danach pro Schritt anpassen:</div>' +
+              rows.map(function (r) {
+                return '<div class="estep"><span class="et">' + (r.t != null ? G.fmt(r.t) : '–') + '</span>' + typeIcon(r) +
+                  '<span class="em">' + esc(r.main) + '<small>' + esc((G.TYPE_DE[r.step.type] || '') + (r.label && r.label !== G.TYPE_DE[r.step.type] ? ' · ' + r.label : '')) + '</small></span></div>';
+              }).join('') +
+              '<div class="btn-row"><button class="btn primary" id="qtake">' + parsed.length + ' Schritte übernehmen</button></div>';
+            sh.querySelector('#qtake').onclick = function () {
+              w.data.steps = w.data.steps.concat(parsed); store.set(draftKey, w); closeSheet(); renderSteps();
+              toast(parsed.length + ' Schritte hinzugefügt');
+            };
+          };
+        });
+    };
+
+    // ---------- Speichern / Löschen ----------
+    $('save').onclick = function () {
+      sync();
+      var err = $('err'); err.textContent = '';
+      w.data.steps = w.data.steps.filter(function (s) { delete s._new; return true; });
+      if (!w.title.trim()) { err.textContent = 'Bitte einen Namen eingeben.'; $('title').focus(); return; }
+      if (!w.data.steps.some(function (s) { return s.type !== 'section'; })) { err.textContent = 'Bitte mindestens einen Schritt anlegen.'; return; }
+      var bad = w.data.steps.filter(function (s) { return s.item && !civ.byId[s.item]; }).length;
+      if (bad && !confirm(bad + ' Schritte passen nicht zur gewählten Zivilisation (⚠️). Trotzdem speichern?')) return;
+      var body = { civ: w.civ, title: w.title.trim(), goal: w.goal.trim() || null, data: w.data };
+      var btn = this; btn.disabled = true;
+      var p = mode === 'edit' ? A.updateBuild(id, body) : A.createBuild(body);
+      p.then(function (saved) {
+        store.del(draftKey); toast('Gespeichert ✔');
+        location.hash = '#/b/' + saved.id;
+      }).catch(function (e) { err.textContent = e.status ? e.message : 'Keine Verbindung – Entwurf ist gespeichert, später nochmal versuchen.'; btn.disabled = false; });
+    };
+    if ($('del')) $('del').onclick = function () {
+      if (!confirm('„' + (src.title) + '“ wirklich für alle löschen?')) return;
+      A.deleteBuild(id).then(function () { store.del(draftKey); store.del('play.' + id); toast('Gelöscht'); location.hash = '#/'; })
+        .catch(function (e) { toast(e.message); });
+    };
+    renderSteps();
+  }
+
+  // ------------------------------------------------------------------
+  //  Auswertung einer Runde
+  // ------------------------------------------------------------------
+  function deltaClass(dl) { return dl == null ? 'miss' : dl <= 15 ? 'ok' : dl <= 45 ? 'warn' : 'bad'; }
+  function deltaText(dl) { if (dl == null) return ''; var a = Math.abs(Math.round(dl)); return (dl > 0 ? '+' : dl < 0 ? '−' : '±') + (a < 60 ? a + ' s' : G.fmt(a)); }
+  function stepDelta(s) {
+    if (s.done_at == null) return null;
+    var tgt = s.planned != null ? s.planned : s.ideal;
+    return tgt == null ? null : s.done_at - tgt;
+  }
+
+  function viewRun(id) {
+    app.innerHTML = topbar('Auswertung', '', backBtn()) + '<div class="loading">Lade…</div>';
+    A.run(id).then(function (run) {
+      if (!run) throw new Error('Runde nicht gefunden');
+      return (run.build_id ? A.runs(run.build_id, false) : Promise.resolve([])).then(function (hist) { renderRun(run, hist); });
+    }).catch(function (e) {
+      app.innerHTML = topbar('Auswertung', '', backBtn()) + '<div class="wrap"><div class="empty">' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  function renderRun(run, hist) {
+    var steps = run.steps || [];
+    var others = hist.filter(function (r) { return r.id !== run.id && r.user_id === run.user_id; });
+    // Durchschnitt pro Schritt aus früheren Runden (gleicher Spieler, gleicher Build)
+    var avg = {};
+    others.forEach(function (r) { (r.steps || []).forEach(function (s) {
+      if (s.done_at == null) return; (avg[s.n] = avg[s.n] || []).push(s.done_at);
+    }); });
+    Object.keys(avg).forEach(function (k) { var a = avg[k]; avg[k] = a.reduce(function (x, y) { return x + y; }, 0) / a.length; });
+
+    var checked = steps.filter(function (s) { return s.checked; }).length;
+    var timed = steps.filter(function (s) { return stepDelta(s) != null; });
+    var lates = timed.map(function (s) { return { s: s, d: stepDelta(s) }; });
+    var avgLate = lates.length ? lates.reduce(function (a, x) { return a + Math.max(0, x.d); }, 0) / lates.length : null;
+    var onTime = lates.filter(function (x) { return x.d <= 15; }).length;
+
+    var h = topbar('Auswertung', run.build_title + ' · ' + new Date(run.played_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) +
+      (run.profiles && run.user_id !== (me && me.id) ? ' · ' + run.profiles.name : ''), backBtn(run.build_id ? '#/runden/' + run.build_id : '#/runden'), '');
+    h += '<div class="wrap">';
+    h += '<div class="stat-row"><div class="stat"><b>' + checked + '/' + steps.length + '</b><span>abgehakt</span></div>' +
+      '<div class="stat"><b>' + (lates.length ? onTime + '/' + lates.length : '–') + '</b><span>pünktlich</span></div>' +
+      '<div class="stat"><b>' + (avgLate != null ? '+' + Math.round(avgLate) + ' s' : '–') + '</b><span>Ø zu spät</span></div></div>';
+    if (run.note) h += '<div class="panel"><div class="hint">Notiz</div>' + esc(run.note) + '</div>';
+
+    // Tipps
+    var tips = [];
+    var villRows = lates.filter(function (x) { return x.s.type === 'vills' && x.s.planned == null; });
+    if (villRows.length) {
+      var lastV = villRows[villRows.length - 1];
+      if (lastV.d > 30) tips.push('<b>Vill-Produktion:</b> Bei „' + esc(lastV.s.label) + '“ warst du ' + Math.round(lastV.d) + ' Sek. hinter einem DZ, das ohne Pause Vills baut. ' +
+        'Das heißt, dein DZ stand zwischendurch still. Tipp: 2 Vills in die Warteschlange legen und Essen im Blick behalten.');
+    }
+    lates.filter(function (x) { return x.s.type === 'age' && x.d > 20; }).forEach(function (x) {
+      tips.push('<b>Aufstieg ' + Math.round(x.d) + ' Sek. zu spät.</b> Meistens fehlt Essen oder Gold – früher Vills dorthin schicken.');
+    });
+    var worst = lates.filter(function (x) { return x.d > 45 && x.s.type !== 'vills'; }).sort(function (a, b) { return b.d - a.d; }).slice(0, 3);
+    worst.forEach(function (x) { tips.push('<b>' + esc(x.s.text) + ':</b> ' + Math.round(x.d) + ' Sek. zu spät.'); });
+    var missedKey = steps.filter(function (s) { return !s.checked && s.key; });
+    if (missedKey.length) tips.push('<b>Nicht abgehakt (wichtig):</b> ' + missedKey.map(function (s) { return esc(s.text); }).join(', '));
+    var better = lates.filter(function (x) { return avg[x.s.n] != null && avg[x.s.n] - x.s.done_at >= 15; }).length;
+    if (better) tips.push('👍 Bei ' + better + ' Schritten warst du schneller als in deinen bisherigen Runden.');
+    if (!tips.length && lates.length) tips.push('Sauber gespielt – alles im grünen Bereich 💪');
+    if (!lates.length) tips.push('Für eine Auswertung den Timer mit ▶ starten, sobald das Spiel beginnt. Dann wird beim Abhaken die Zeit mitgeschrieben.');
+    h += '<div class="tipbox"><b>Was du verbessern kannst</b><ul>' + tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>';
+
+    h += '<div class="civ-head">Alle Schritte</div><div class="hint" style="margin:0 4px 6px">Grün ≤ 15 s · Gelb ≤ 45 s · Rot darüber. „Ideal“ = DZ baut ohne Pause Vills.</div>';
+    steps.forEach(function (s) {
+      var dl = stepDelta(s), tgt = s.planned != null ? s.planned : s.ideal;
+      var info = [];
+      if (s.done_at != null) info.push('abgehakt ' + G.fmt(s.done_at));
+      if (tgt != null) info.push((s.planned != null ? 'Plan ' : 'Ideal ') + G.fmt(tgt));
+      if (avg[s.n] != null) info.push('dein Ø ' + G.fmt(avg[s.n]));
+      h += '<div class="ev"><div class="el">' + (s.key ? '⭐ ' : '') + (s.label ? '<b>' + esc(s.label) + '</b> · ' : '') + esc(s.text) +
+        '<small>' + esc(info.join(' · ') || (s.checked ? 'abgehakt (ohne Timer)' : 'nicht abgehakt')) + '</small></div>' +
+        '<div class="delta ' + (s.checked ? deltaClass(dl) : 'miss') + '">' + (s.checked ? (dl != null ? deltaText(dl) : '✔') : '✗') + '</div></div>';
+    });
+    if (run.user_id === (me && me.id) || (me && me.is_host)) h += '<div class="btn-row"><button class="btn danger small" id="delRun">Runde löschen</button></div>';
+    h += '</div>';
+    app.innerHTML = h;
+    var dr = $('delRun');
+    if (dr) dr.onclick = function () {
+      if (!confirm('Diese Runde löschen?')) return;
+      A.deleteRun(run.id).then(function () { toast('Gelöscht'); history.back(); }).catch(function (e) { toast(e.message); });
+    };
+  }
+
+  // ------------------------------------------------------------------
+  //  Runden-Verlauf
+  // ------------------------------------------------------------------
+  var showAllRuns = false;
+  function viewRuns(buildId) {
+    var h = topbar(buildId ? 'Runden zu diesem Build' : 'Meine Runden', '', backBtn(buildId ? '#/b/' + buildId : '#/'),
+      '');
+    h += '<div class="wrap">' + (me && me.is_host ? '<div class="filters"><button class="fchip' + (!showAllRuns ? ' on' : '') + '" data-a="0">Meine</button>' +
+      '<button class="fchip' + (showAllRuns ? ' on' : '') + '" data-a="1">Alle Spieler</button></div>' : '') +
+      '<div id="rl"><div class="loading">Lade…</div></div></div>';
+    app.innerHTML = h;
+    app.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { showAllRuns = b.dataset.a === '1'; viewRuns(buildId); }; });
+    var pend = store.get('pendingRuns', []).length;
+    A.runs(buildId, showAllRuns).then(function (list) {
+      var out = pend ? '<div class="tipbox">' + pend + ' Runde(n) warten noch auf Internet und werden automatisch hochgeladen.</div>' : '';
+      if (!list.length) out += '<div class="empty">Noch keine Runden. Starte in einem Build den Timer ▶ und tipp am Ende auf „Fertig“.</div>';
+      // Entwicklung: Ø Verspätung je Runde
+      list.forEach(function (r) {
+        var ds = (r.steps || []).map(stepDelta).filter(function (x) { return x != null; });
+        var av = ds.length ? Math.round(ds.reduce(function (a, x) { return a + Math.max(0, x); }, 0) / ds.length) : null;
+        var ck = (r.steps || []).filter(function (s) { return s.checked; }).length;
+        out += '<button class="run-card" data-go="#/run/' + r.id + '"><div><b>' + esc(r.build_title || 'Build') + '</b>' +
+          (showAllRuns && r.profiles ? ' · ' + esc(r.profiles.name) : '') + '</div><div class="rm">' +
+          new Date(r.played_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + ck + '/' + (r.steps || []).length + ' abgehakt' +
+          (av != null ? ' · Ø <span class="delta ' + deltaClass(av) + '">+' + av + ' s</span>' : '') + (r.note ? ' · „' + esc(r.note) + '“' : '') + '</div></button>';
+      });
+      $('rl').innerHTML = out;
+    }).catch(function (e) { $('rl').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  // ------------------------------------------------------------------
+  //  Einstellungen
+  // ------------------------------------------------------------------
+  function viewSettings() {
+    var s = settings();
+    var h = topbar('Einstellungen', '', backBtn(), '') + '<div class="wrap">';
+    h += '<div class="panel"><h3>Profil</h3><label class="field"><span>Dein Name</span><input type="text" id="pname" maxlength="40" value="' + esc(me ? me.name : '') + '"></label>' +
+      '<div class="hint" style="margin-top:6px">' + esc(A.user && A.user.email || '') + (me && me.is_host ? ' · <b>Host</b>' : '') + '</div>' +
+      '<div class="btn-row"><button class="btn small" id="saveName">Name speichern</button><button class="btn small danger" id="logout">Abmelden</button></div></div>';
+    h += '<div class="panel"><h3>Sprachansage</h3>' +
+      '<label class="switch">Ansage zur richtigen Spielzeit<input type="checkbox" id="sTts"' + (s.tts ? ' checked' : '') + '></label>' +
+      '<label class="switch">Nach dem Abhaken den nächsten Schritt ansagen<input type="checkbox" id="sNext"' + (s.ttsNext ? ' checked' : '') + '></label>' +
+      '<label class="switch">Wie viele Sekunden vorher ansagen?<input type="number" id="sLead" min="0" max="30" value="' + s.lead + '" style="width:70px"></label>' +
+      '<div class="btn-row"><button class="btn small" id="test">🔊 Probe hören</button></div>' +
+      '<div class="hint">Tipp: Handy-Lautstärke für Medien hochdrehen. Auf dem iPhone den Stumm-Schalter ausmachen.</div></div>';
+    h += '<div class="panel"><h3>Beim Spielen</h3>' +
+      '<label class="switch">Nach dem Abhaken zum nächsten Schritt scrollen<input type="checkbox" id="sAuto"' + (s.autoscroll ? ' checked' : '') + '></label>' +
+      '<label class="switch">Bildschirm anlassen, solange ein Build offen ist<input type="checkbox" id="sWake"' + (s.wake ? ' checked' : '') + '></label></div>';
+    if (me && me.is_host) {
+      h += '<div class="panel"><h3>Host</h3><div class="hint">Diesen Code brauchen deine Kollegen zum Registrieren. Ändern sperrt neue Anmeldungen mit dem alten Code (bestehende Konten bleiben).</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="inv" autocapitalize="characters"><button class="btn small" id="saveInv">Ändern</button></div>' +
+        '<div class="btn-row"><button class="btn small" id="share">Einladung teilen</button></div></div>';
+    }
+    h += '<div class="credit">Spieldaten: AoE4 World · Age of Empires IV © Microsoft. Inoffiziell, nicht von Microsoft unterstützt.</div></div>';
+    app.innerHTML = h;
+
+    function setS(k, v) { var x = settings(); x[k] = v; store.set('settings', x); }
+    $('sTts').onchange = function (e) { setS('tts', e.target.checked); };
+    $('sNext').onchange = function (e) { setS('ttsNext', e.target.checked); };
+    $('sLead').onchange = function (e) { setS('lead', Math.max(0, Math.min(30, +e.target.value || 0))); };
+    $('sAuto').onchange = function (e) { setS('autoscroll', e.target.checked); };
+    $('sWake').onchange = function (e) { setS('wake', e.target.checked); };
+    $('test').onclick = function () { say('Drei Vills auf Holz. Dann Haus bauen.'); };
+    $('saveName').onclick = function () {
+      var n = $('pname').value.trim(); if (!n) return;
+      A.setName(n).then(function () { me.name = n; store.set('me', me); toast('Gespeichert ✔'); }).catch(function (e) { toast(e.message); });
+    };
+    $('logout').onclick = function () { if (confirm('Abmelden?')) logout(); };
+    if (me && me.is_host) {
+      A.inviteCode().then(function (c) { $('inv').value = c || ''; }).catch(function () {});
+      $('saveInv').onclick = function () {
+        var v = $('inv').value.trim().toUpperCase(); if (v.length < 4) { toast('Mindestens 4 Zeichen'); return; }
+        A.setInviteCode(v).then(function () { toast('Code geändert ✔'); }).catch(function (e) { toast(e.message); });
+      };
+      $('share').onclick = function () {
+        var url = location.origin + location.pathname;
+        var txt = 'Hol dir unsere Build-Order-App: ' + url + '\nEinladungscode: ' + $('inv').value;
+        if (navigator.share) navigator.share({ title: 'Build Orders', text: txt }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Kopiert ✔'); });
+      };
+    }
+  }
+
+  function logout() {
+    A.signOut(); me = null; store.del('me'); store.del('builds'); buildsCache = [];
+    location.hash = '#/login'; route();
+  }
+
+  // ------------------------------------------------------------------
+  //  Navigation
+  // ------------------------------------------------------------------
+  function route() {
+    closeSheet();
+    while (cleanup.length) { try { cleanup.pop()(); } catch (e) {} }
+    var h = location.hash || '#/', m;
+    if (!A.loggedIn()) { viewLogin(); return; }
+    if (!me) { A.me().then(function (p) { me = p; store.set('me', p); route(); }).catch(function (e) { if (e.status === 401 || e.status === 400) logout(); else viewHome(); }); return; }
+    if ((m = h.match(/^#\/b\/([\w-]+)$/))) viewPlay(m[1]);
+    else if (h === '#/neu') viewEditor('new');
+    else if ((m = h.match(/^#\/edit\/([\w-]+)$/))) viewEditor('edit', m[1]);
+    else if ((m = h.match(/^#\/kopie\/([\w-]+)$/))) viewEditor('copy', m[1]);
+    else if ((m = h.match(/^#\/run\/([\w-]+)$/))) viewRun(m[1]);
+    else if ((m = h.match(/^#\/runden\/([\w-]+)$/))) viewRuns(m[1]);
+    else if (h === '#/runden') viewRuns(null);
+    else if (h === '#/einstellungen') viewSettings();
+    else viewHome();
+    window.scrollTo(0, 0);
+  }
+  app.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]');
+    if (g) { e.preventDefault(); if (location.hash === g.getAttribute('data-go')) route(); else location.hash = g.getAttribute('data-go'); }
+  });
+  window.addEventListener('hashchange', route);
+  window.addEventListener('online', syncPending);
+
+  A.fromUrlHash().then(function (type) {
+    if (type === 'recovery') { A.me().then(function (p) { me = p; store.set('me', p); }); viewNewPassword(); return; }
+    if (type) return afterLogin();
+    route(); syncPending();
+  }).catch(function () { route(); });
+})();

@@ -1,25 +1,26 @@
 # Build Orders
 
-Handy-App zum Abhaken von Build Orders während dem Spielen (Age of Empires IV).
-Läuft im Browser, lässt sich aufs Handy installieren, funktioniert offline.
+Handy-App (PWA) für Age-of-Empires-IV-Build-Orders: abhaken, Timer, Sprachansage,
+Auswertung pro Runde. Gemeinsame Build-Liste für alle mit Einladungscode.
 
-## Aufs Handy holen
-1. Link der App öffnen (GitHub Pages, siehe unten).
-2. **Android/Chrome:** Menü ⋮ → „Zum Startbildschirm hinzufügen“ / „App installieren“.
-   **iPhone/Safari:** Teilen-Button → „Zum Home-Bildschirm“.
+## Aufbau
+- `index.html`, `style.css`, `js/` – die App (ohne Zusatz-Bibliotheken)
+- `data/` – Spieldaten pro Zivilisation (deutsche Namen, Kosten) aus [aoe4world/data](https://github.com/aoe4world/data)
+- `seed/` – Beispiel-Build (Ayyubiden)
+- `sw.js` – Offline-Speicher. **Bei jeder Änderung Version hochzählen** (`bo-v2` → `bo-v3`)
+- Datenbank: Supabase-Projekt `build-orders` (Tabellen `profiles`, `builds`, `runs`, `app_settings`)
 
-## Neue Builds
-- **Schnell, nur auf dem Handy:** in der App auf **+** → „Vorlage für Claude kopieren“ →
-  bei Claude einfügen + Build dazuschreiben → Antwort zurück in die App kopieren → Speichern.
-- **Fest für immer (auf allen Geräten):** den Build in `builds.js` als weiteren Block anhängen
-  (oder Claude machen lassen). Danach in `sw.js` die Version hochzählen (`bo-v1` → `bo-v2`).
+## Rechte (in der Datenbank festgelegt)
+- Alle Angemeldeten sehen alle Builds
+- Ändern/Löschen: nur wer den Build erstellt hat – und der Host
+- Runden (Auswertungen): jeder sieht nur seine eigenen, der Host alle
+- Registrieren nur mit Einladungscode (Host sieht/ändert ihn in den Einstellungen)
+- Wer sich als Erster registriert, wird Host
 
-## Funktionen
-- Zeile antippen = abhaken, nächster Schritt wird blau markiert und automatisch angescrollt
-- Spiel-Timer (Zeit antippen = Zeit setzen), „jetzt“/„spät“-Hinweis bei Schritten mit Uhrzeit
-- Bildschirm bleibt an, solange ein Build offen ist
-- Sicherung der eigenen Builds in den Einstellungen
+## Spieldaten aktualisieren (nach einem Patch)
+```
+git clone --depth 1 https://github.com/aoe4world/data /tmp/aoe4data
+python3 tools/extract.py /tmp/aoe4data data
+```
 
-## GitHub Pages einschalten
-Repo → Settings → Pages → Source: „Deploy from a branch“ → Branch `main`, Ordner `/ (root)` → Save.
-Nach ca. 1 Minute läuft die App unter `https://<name>.github.io/build-orders/`.
+Spieldaten: AoE4 World. Age of Empires IV © Microsoft Corporation. Inoffiziell, nicht von Microsoft unterstützt.
