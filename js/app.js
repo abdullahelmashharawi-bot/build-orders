@@ -581,7 +581,8 @@
       }).join('') + '</div></div>';
     h += '<div class="civ-head" style="display:flex;align-items:center;justify-content:space-between">Schritte <span id="cnt"></span></div>';
     h += '<div class="btn-row" style="margin-top:0"><button class="btn primary" id="addStep">+ Schritt</button>' +
-      '<button class="btn" id="quick">' + '🎤 Schnelleingabe / Sprechen</button></div>';
+      '<button class="btn" id="quick">' + '🎤 Schnelleingabe / Sprechen</button></div>' +
+      '<div class="btn-row" style="margin-top:8px"><button class="btn" id="impBtn">📋 Von AoE4 Guides einfügen</button></div>';
     h += '<div id="steps"></div>';
     h += '<div class="btn-row"><button class="btn" id="addStep2">+ Schritt</button><button class="btn" id="addSec">+ Abschnitt</button></div>';
     h += '<label class="field"><span>Regeln, eine pro Zeile (optional)</span><textarea id="rules" style="min-height:80px" placeholder="DZ baut immer Vills&#10;3 unter Limit = Haus">' +
@@ -857,6 +858,71 @@
               w.data.steps = w.data.steps.concat(parsed); store.set(draftKey, w); closeSheet(); renderSteps();
               toast(parsed.length + ' Schritte hinzugefügt');
             };
+          };
+        });
+    };
+
+    // ---------- Import von AoE4 Guides / RTS Overlay ----------
+    $('impBtn').onclick = function () {
+      sync();
+      var canRead = navigator.clipboard && navigator.clipboard.readText;
+      openSheet('<h3>Von AoE4 Guides einfügen</h3><div class="hint">So geht\'s: Auf <b>aoe4guides.com</b> den Build öffnen und oben rechts auf das ' +
+        '<b>Kopier-Symbol (zwei Kästchen)</b> neben „Open in RTS Overlay“ tippen. Dann hier einfügen.<br>' +
+        'Geht auch mit dem Text aus dem „Raw editor“ bei RTS Overlay oder einer heruntergeladenen Datei.</div>' +
+        '<div class="btn-row">' + (canRead ? '<button class="btn primary" id="impClip">📋 Aus Zwischenablage holen</button>' : '') +
+        '<label class="btn" style="cursor:pointer">📄 Datei wählen<input type="file" id="impFile" accept=".json,.txt,.bo,application/json,text/plain" style="display:none"></label></div>' +
+        '<textarea id="impText" style="min-height:110px;margin-top:10px" placeholder="…oder hier lange drücken und einfügen"></textarea>' +
+        '<div class="btn-row"><button class="btn" id="impGo">Umwandeln</button><button class="btn" data-close>Abbrechen</button></div>' +
+        '<div class="err" id="impErr"></div><div class="preview" id="impPrev"></div>',
+        function (sh) {
+          var ta = sh.querySelector('#impText'), errEl = sh.querySelector('#impErr'), prev = sh.querySelector('#impPrev');
+          function fail(e) { errEl.textContent = e.message || String(e); prev.innerHTML = ''; }
+          function run() {
+            errEl.textContent = ''; prev.innerHTML = '<div class="loading">Wandle um…</div>';
+            var j;
+            try { j = IMPORTER.parseInput(ta.value); } catch (e) { fail(e); return; }
+            var slugGuess = IMPORTER.findCiv(j.civilization || j.civ, civs);
+            var chosen = slugGuess || w.civ;
+            function show(slugNow) {
+              G.loadCiv(slugNow).then(function (c) {
+                var res = IMPORTER.convert(j, c);
+                var tmp = { data: res.data };
+                var calc = G.compute(tmp, c);
+                var unknown = res.data.steps.filter(function (s) { return s.item && !c.byId[s.item]; }).length;
+                prev.innerHTML = '<label class="field"><span>Zivilisation' + (slugGuess ? '' : ' – bitte auswählen, nicht erkannt: „' + esc(String(j.civilization || '?')) + '“') + '</span><select id="impCiv">' +
+                  civs.map(function (x) { return '<option value="' + x.slug + '"' + (x.slug === slugNow ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+                  '<div class="hint"><b>' + esc(res.title) + '</b>' + (j.author ? ' · von ' + esc(String(j.author)) : '') + '<br>' + calc.count + ' Schritte erkannt' +
+                  (unknown ? ' · ' + unknown + ' ⚠️ unbekannt' : '') + '. Die Beschreibungen bleiben im Original (meist Englisch), Gebäude & Einheiten stehen auf Deutsch.</div>' +
+                  calc.rows.slice(0, 8).map(function (r) {
+                    if (r.section) return '<div class="estep sec"><span class="em"><b>' + esc(r.step.text) + '</b></span></div>';
+                    return '<div class="estep"><span class="et">' + (r.t != null ? G.fmt(r.t) : '–') + '</span>' + typeIcon(r) +
+                      '<span class="em">' + esc(r.main) + '<small>' + esc([r.label, r.note].filter(Boolean).join(' · ')) + '</small></span></div>';
+                  }).join('') + (calc.rows.length > 8 ? '<div class="hint">… und ' + (calc.rows.length - 8) + ' weitere</div>' : '') +
+                  '<div class="btn-row"><button class="btn primary" id="impTake">Übernehmen</button></div>';
+                sh.querySelector('#impCiv').onchange = function () { show(this.value); };
+                sh.querySelector('#impTake').onclick = function () {
+                  if (w.data.steps.length && !confirm('Die bisherigen Schritte werden ersetzt. Weiter?')) return;
+                  w.civ = slugNow; store.set('lastCiv', slugNow);
+                  if (!w.title.trim()) w.title = res.title;
+                  if (!w.goal.trim()) w.goal = res.goal;
+                  w.data = res.data;
+                  store.set(draftKey, w); closeSheet();
+                  renderEditor(mode, id, src, w, c, civs, draftKey);
+                  toast('Übernommen – bitte kurz prüfen und speichern');
+                };
+              }).catch(fail);
+            }
+            show(chosen);
+          }
+          sh.querySelector('#impGo').onclick = run;
+          ta.addEventListener('paste', function () { setTimeout(run, 50); });
+          if (canRead) sh.querySelector('#impClip').onclick = function () {
+            navigator.clipboard.readText().then(function (t) { ta.value = t; run(); })
+              .catch(function () { errEl.textContent = 'Zugriff auf die Zwischenablage nicht erlaubt – bitte ins Textfeld lange drücken und „Einfügen“.'; });
+          };
+          sh.querySelector('#impFile').onchange = function () {
+            var f = this.files && this.files[0]; if (!f) return;
+            var rd = new FileReader(); rd.onload = function () { ta.value = rd.result; run(); }; rd.readAsText(f);
           };
         });
     };

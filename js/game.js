@@ -4,6 +4,7 @@
   var ICON_BASE = 'https://data.aoe4world.com/images/';
   var RES = ['food', 'wood', 'gold', 'stone'];
   var RES_DE = { food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein' };
+  var WHO_DE = { food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein', build: 'Bauen' };
   var AGE_DE = { 1: 'Dunkle Zeit', 2: 'Feudalzeit', 3: 'Ritterzeit', 4: 'Imperialzeit' };
   var TYPE_DE = { vills: 'Vills', build: 'Bauen', train: 'Ausbilden', tech: 'Forschen', age: 'Aufstieg', text: 'Info', section: 'Abschnitt' };
 
@@ -40,8 +41,8 @@
     var n = s.count || 1;
     switch (s.type) {
       case 'vills':
-        var dest = RES_DE[s.to] || s.to || '?';
-        if (s.from) return n + (n === 1 ? ' Vill ' : ' Vills ') + RES_DE[s.from] + ' → ' + dest;
+        var dest = WHO_DE[s.to] || s.to || '?';
+        if (s.from) return n + (n === 1 ? ' Vill ' : ' Vills ') + (WHO_DE[s.from] || s.from) + ' → ' + dest;
         if (s.item) return (n === 1 ? 'Baut ' : n + ' bauen ') + itemName(civ, s.item) + ' → ' + dest;
         return dest;
       case 'build': return (n > 1 ? n + '× ' : '') + itemName(civ, s.item) + ' bauen';
@@ -102,7 +103,7 @@
     var s = r.step;
     if (s.type === 'vills' && !s.from) {
       var n = s.count || 1;
-      return (n === 1 ? 'Ein Vill' : n + ' Vills') + (s.item ? ', baut ' + (r.item ? r.item.n : '') + ', dann' : '') + ' auf ' + (RES_DE[s.to] || '');
+      return (n === 1 ? 'Ein Vill' : n + ' Vills') + (s.item ? ', baut ' + (r.item ? r.item.n : '') + ', dann' : '') + ' auf ' + (WHO_DE[s.to] || '');
     }
     var t = r.main;
     if (s.type === 'text') return t;
