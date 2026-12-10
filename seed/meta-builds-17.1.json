@@ -1,0 +1,468 @@
+[
+ {
+  "civ": "japanese",
+  "title": "Meta · Feudal Yumi-Push (Team)",
+  "goal": "~8:00: 2 Schießstände, ~15 Yumi, Angriff mit dem Team",
+  "data": {
+   "v": 2,
+   "start": [
+    6,
+    0,
+    0,
+    0
+   ],
+   "meta": {
+    "patch": "17.1",
+    "source": "https://aoe4guides.com/builds/oPKpU4RZLMJvsPBIKCea",
+    "by": "Krayt / Beasty (AoE4 Guides), angepasst fürs Team"
+   },
+   "rules": [
+    "DZ baut immer Vills",
+    "Schießstände nie leer laufen lassen",
+    "Gegner spielt Reiter → Speerkämpfer dazu"
+   ],
+   "checks": [
+    {
+     "t": 300,
+     "text": "Feudal da, ~20 Vills, Schießstände im Bau"
+    },
+    {
+     "t": 480,
+     "text": "~25 Vills, 12–15 Yumi, Sammelpunkt mit Team"
+    }
+   ],
+   "steps": [
+    {
+     "type": "section",
+     "text": "Dunkle Zeit"
+    },
+    {
+     "type": "text",
+     "t": 0,
+     "text": "Alle 6 Vills auf Schafe, Späher treibt weitere Schafe zum DZ"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "to": "food",
+     "item": "farmhouse",
+     "text": "Bauernhaus an die Beeren, dann Beeren"
+    },
+    {
+     "type": "tech",
+     "t": 60,
+     "item": "tawara",
+     "text": "im DZ – Essen schneller sammeln"
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "to": "food"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "gold",
+     "item": "forge",
+     "text": "Esse ans Gold"
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "to": "wood",
+     "text": "Einzelbäume nahe DZ"
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "to": "food"
+    },
+    {
+     "type": "age",
+     "t": 210,
+     "item": "kura-storehouse",
+     "text": "Bei 400 Essen + 200 Gold: 4 Essen-Vills bauen das Kura-Lagerhaus am Waldrand",
+     "key": true
+    },
+    {
+     "type": "section",
+     "text": "Feudalzeit"
+    },
+    {
+     "type": "vills",
+     "count": 4,
+     "from": "food",
+     "to": "wood",
+     "text": "Kura-Bauer bleiben danach im Holz"
+    },
+    {
+     "type": "tech",
+     "item": "takezaiku",
+     "text": "sofort nach dem Aufstieg"
+    },
+    {
+     "type": "tech",
+     "item": "double-broadax"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "wood"
+    },
+    {
+     "type": "build",
+     "t": 300,
+     "count": 2,
+     "item": "archery-range",
+     "text": "2 Holz-Vills bauen sie – ab jetzt Yumi nonstop",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "wood",
+     "text": "bis 12 im Holz"
+    },
+    {
+     "type": "vills",
+     "count": 6,
+     "to": "food",
+     "text": "Felder um Kura und Bauernhäuser"
+    },
+    {
+     "type": "tech",
+     "item": "steeled-arrow",
+     "text": "in der Esse"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "gold"
+    },
+    {
+     "type": "build",
+     "item": "barracks",
+     "text": "nur wenn der Gegner Reiter spielt – Speerkämpfer"
+    },
+    {
+     "type": "section",
+     "text": "Angriff"
+    },
+    {
+     "type": "text",
+     "t": 480,
+     "text": "Sammelpunkt mit dem Team festlegen, mit ~15 Yumi gemeinsam angreifen",
+     "key": true
+    },
+    {
+     "type": "text",
+     "text": "Daheim weiter Vills bauen, Felder nachlegen, Lager unter 500 halten"
+    }
+   ]
+  }
+ },
+ {
+  "civ": "ayyubids",
+  "title": "Meta · Wüstenplünderer-Druck (Team)",
+  "goal": "~7:00: 2 Ställe, Reiter/Plünderer-Druck mit dem Team",
+  "data": {
+   "v": 2,
+   "start": [
+    6,
+    0,
+    0,
+    0
+   ],
+   "meta": {
+    "patch": "17.1",
+    "source": "https://aoe4guides.com/builds/jd7UIemYQKuUJ3mW9oeF",
+    "by": "Samsteroni / Beasty (AoE4 Guides)"
+   },
+   "rules": [
+    "DZ baut immer Vills",
+    "Beide Ställe ohne Pause",
+    "Häuser ans Haus der Weisheit → Goldenes Zeitalter"
+   ],
+   "checks": [
+    {
+     "t": 300,
+     "text": "~20 Vills, erster Stall läuft"
+    },
+    {
+     "t": 420,
+     "text": "2 Ställe, 6–8 Reiter/Plünderer"
+    }
+   ],
+   "steps": [
+    {
+     "type": "section",
+     "text": "Dunkle Zeit"
+    },
+    {
+     "type": "text",
+     "t": 0,
+     "text": "Start-Vills bauen Haus der Weisheit, Mühle an den Beeren und ein Haus – danach Beeren"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "to": "food"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "gold",
+     "item": "mining-camp"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "food",
+     "text": "Schafe"
+    },
+    {
+     "type": "age",
+     "item": "feudal-culture-wing-logistics",
+     "text": "Bei 200 Essen + 100 Gold im Haus der Weisheit – kostet keine Vills",
+     "key": true
+    },
+    {
+     "type": "section",
+     "text": "Feudalzeit"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "from": "food",
+     "to": "wood",
+     "text": "Schaf-Vills an Einzelbäume"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "to": "wood",
+     "item": "lumber-camp",
+     "text": "dazu ein Haus"
+    },
+    {
+     "type": "vills",
+     "count": 6,
+     "to": "wood"
+    },
+    {
+     "type": "build",
+     "item": "stable",
+     "text": "sofort Reiter / Wüstenplünderer nonstop",
+     "key": true
+    },
+    {
+     "type": "tech",
+     "item": "double-broadax"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "gold"
+    },
+    {
+     "type": "build",
+     "item": "stable",
+     "text": "2. Stall + 2 Häuser beim Haus der Weisheit (Goldenes Zeitalter Stufe 1)",
+     "key": true
+    },
+    {
+     "type": "section",
+     "text": "Angriff"
+    },
+    {
+     "type": "text",
+     "t": 420,
+     "text": "Mit 8–10 Reitern/Plünderern zusammen mit dem Team angreifen",
+     "key": true
+    },
+    {
+     "type": "text",
+     "text": "Reiter gegen Bogenschützen, Plünderer im Fernkampf-Modus gegen Speere – Vills jagen statt Türme angreifen"
+    },
+    {
+     "type": "section",
+     "text": "Daheim weiter"
+    },
+    {
+     "type": "vills",
+     "count": 9,
+     "to": "food",
+     "text": "Schafe oder Beeren, dann Felder"
+    },
+    {
+     "type": "vills",
+     "count": 5,
+     "to": "gold"
+    },
+    {
+     "type": "build",
+     "item": "blacksmith"
+    },
+    {
+     "type": "vills",
+     "count": 4,
+     "to": "food"
+    }
+   ]
+  }
+ },
+ {
+  "civ": "french",
+  "title": "Meta · 3 Ritter + Massen-Bogen",
+  "goal": "3:40 Feudal, 3 Ritter jagen Vills, dann Bogen-Push mit dem Team",
+  "data": {
+   "v": 2,
+   "start": [
+    6,
+    0,
+    0,
+    0
+   ],
+   "meta": {
+    "patch": "17.1",
+    "source": "https://aoe4guides.com/builds/JZrP7KM0VDBiL7Wtno2j",
+    "by": "Valdemar (AoE4 Guides)"
+   },
+   "rules": [
+    "DZ baut immer Vills",
+    "Ritter nur gegen Vills – nie gegen Speere",
+    "Nach 3 Rittern: alle Eco- und Militär-Upgrades"
+   ],
+   "checks": [
+    {
+     "t": 220,
+     "text": "Feudal, 18 Vills, Ritter in der Warteschlange"
+    },
+    {
+     "t": 390,
+     "text": "~29 Vills, 2 Schießstände"
+    }
+   ],
+   "steps": [
+    {
+     "type": "section",
+     "text": "Dunkle Zeit"
+    },
+    {
+     "type": "text",
+     "t": 0,
+     "text": "Alle 6 Vills auf Schafe – Schafe nah ans DZ treiben, Späher holt mehr"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "t": 18,
+     "to": "food",
+     "item": "house",
+     "text": "baut erst ein Haus, dann Schafe"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "t": 36,
+     "to": "gold",
+     "item": "mining-camp"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "to": "food",
+     "text": "bis zum Aufstieg alles auf Schafe"
+    },
+    {
+     "type": "age",
+     "t": 132,
+     "item": "school-of-cavalry",
+     "text": "Alles Essen abgeben, 5 Vills bauen die Kavallerieschule",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "count": 5,
+     "from": "food",
+     "to": "wood",
+     "text": "Kavallerieschul-Bauer bauen Haus + Holzfällerlager"
+    },
+    {
+     "type": "vills",
+     "count": 7,
+     "to": "food"
+    },
+    {
+     "type": "section",
+     "text": "Feudalzeit"
+    },
+    {
+     "type": "train",
+     "t": 220,
+     "count": 3,
+     "item": "royal-knight",
+     "text": "in die Warteschlange – Vills beim Gegner jagen",
+     "key": true
+    },
+    {
+     "type": "build",
+     "t": 240,
+     "item": "archery-range",
+     "text": "bei 150 Holz"
+    },
+    {
+     "type": "vills",
+     "count": 1,
+     "to": "food"
+    },
+    {
+     "type": "vills",
+     "count": 7,
+     "to": "wood",
+     "text": "bis 12 im Holz"
+    },
+    {
+     "type": "text",
+     "t": 295,
+     "text": "Bogenschützen nonstop"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "to": "gold",
+     "text": "bis 6 auf Gold"
+    },
+    {
+     "type": "build",
+     "t": 390,
+     "item": "archery-range",
+     "text": "2. Schießstand",
+     "key": true
+    },
+    {
+     "type": "tech",
+     "item": "steeled-arrow"
+    },
+    {
+     "type": "tech",
+     "item": "double-broadax"
+    },
+    {
+     "type": "section",
+     "text": "Angriff"
+    },
+    {
+     "type": "text",
+     "t": 480,
+     "text": "Ritter + ~15 Bogenschützen: Sammelpunkt mit dem Team, gemeinsam angreifen",
+     "key": true
+    },
+    {
+     "type": "text",
+     "text": "Daheim: Felder nachlegen, Vills weiter bauen, Lager unter 500"
+    }
+   ]
+  }
+ }
+]
