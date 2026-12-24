@@ -892,7 +892,7 @@
                 prev.innerHTML = '<label class="field"><span>Zivilisation' + (slugGuess ? '' : ' – bitte auswählen, nicht erkannt: „' + esc(String(j.civilization || '?')) + '“') + '</span><select id="impCiv">' +
                   civs.map(function (x) { return '<option value="' + x.slug + '"' + (x.slug === slugNow ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
                   '<div class="hint"><b>' + esc(res.title) + '</b>' + (j.author ? ' · von ' + esc(String(j.author)) : '') + '<br>' + calc.count + ' Schritte erkannt' +
-                  (unknown ? ' · ' + unknown + ' ⚠️ unbekannt' : '') + '. Die Beschreibungen bleiben im Original (meist Englisch), Gebäude & Einheiten stehen auf Deutsch.</div>' +
+                  (unknown ? ' · ' + unknown + ' ⚠️ unbekannt' : '') + '. Texte werden automatisch ins Deutsche übersetzt (Spielwörterbuch) – seltene Wörter können englisch bleiben.</div>' +
                   calc.rows.slice(0, 8).map(function (r) {
                     if (r.section) return '<div class="estep sec"><span class="em"><b>' + esc(r.step.text) + '</b></span></div>';
                     return '<div class="estep"><span class="et">' + (r.t != null ? G.fmt(r.t) : '–') + '</span>' + typeIcon(r) +

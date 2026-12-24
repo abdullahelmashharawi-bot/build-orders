@@ -78,17 +78,41 @@
     return { word: v[v.length - 1].replace(/-/g, ' ') };
   }
 
+  var SKIP_EN = { villager: 1, keep: 1 };
+  function englishNames(civ) {
+    if (civ._en) return civ._en;
+    var seen = {};
+    civ._en = civ.items.filter(function (x) {
+      var k = String(x.e || '').toLowerCase();
+      if (!k || k.length < 4 || SKIP_EN[x.id] || seen[k]) return false;
+      seen[k] = 1; return true;
+    }).sort(function (a, b) { return b.e.length - a.e.length; }).map(function (x) {
+      var esc = x.e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+      var plural = /(s|x|ch|sh)$/i.test(x.e) ? '(?:es)?' : '(?:s|es)?';
+      return { item: x, re: new RegExp('\\b' + esc + plural + '\\b', 'gi') };
+    });
+    return civ._en;
+  }
+
   // Notiz-Zeile: @bild@ → deutscher Name, gefundene Objekte merken
   function convertNote(note, civ) {
-    var found = [], ageIcon = false;
-    var text = String(note).replace(/@([^@]+)@/g, function (_, p) {
-      var r = lookup(p, civ);
+    var found = [], ageIcon = false, names = [];
+    var tokText = String(note).replace(/@([^@]+)@/g, function (_, p) {
+      var r = lookup(p, civ), name;
       if (r.age) ageIcon = true;
-      if (r.item) { found.push(r.item); return r.item.n; }
-      return r.word || '';
+      if (r.item) { found.push(r.item); name = r.item.n; } else name = r.word || '';
+      names.push(name);
+      return ' ⟦' + (names.length - 1) + '⟧ ';
+    }).replace(/\s{2,}/g, ' ').trim();
+    // englische Namen von Gebäuden/Einheiten/Techs im Fließtext → deutscher Name
+    englishNames(civ).forEach(function (en) {
+      tokText = tokText.replace(en.re, function () { names.push(en.item.n); return '⟦' + (names.length - 1) + '⟧'; });
     });
-    text = text.replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-    return { text: text, items: found, ageIcon: ageIcon, raw: String(note) };
+    function fill(s) { return s.replace(/⟦(\d+)⟧/g, function (_, i) { return names[+i]; }); }
+    var de = window.TRANSLATE ? window.TRANSLATE.en2de(tokText) : tokText;
+    var text = fill(de).replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    var en = fill(tokText).replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    return { text: text, en: en, items: found, ageIcon: ageIcon, raw: String(note) };
   }
 
   function num(v) {
@@ -199,6 +223,7 @@
         if (s.type === 'age') ageStepSinceSection = true;
         if (k === 0 && t != null) s.t = t;
         if (s.item === undefined) delete s.item;
+        if (c.en && c.en !== c.text) s.en = c.en;
         steps.push(s);
       });
       if (!notes.length && t != null) steps.push({ type: 'text', t: t, text: 'Weiter so' });
