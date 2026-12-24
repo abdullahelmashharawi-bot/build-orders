@@ -115,7 +115,7 @@
     englishNames(civ).forEach(function (en) {
       txt = txt.replace(en.re, function () { names.push(cleanName(en.item.n)); return '[' + (names.length - 1) + ']'; });
     });
-    txt = txt.replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,"']+|[\s,"']+$/g, '').trim();
+    txt = txt.replace(/\]\s*\[/g, '] + [').replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,"']+|[\s,"']+$/g, '').trim();
     return { tok: txt, names: names, items: found, ageIcon: ageIcon, raw: String(note) };
   }
   // Stufen-Vorsilben weg: „Veteranen-Keshig“ → „Keshig“

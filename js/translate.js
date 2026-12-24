@@ -191,7 +191,8 @@
       .replace(/\bage[- ]?up (?:villagers?|vills?)\b/gi, 'villagers that built the landmark')
       .replace(/\b(?:age[- ]?up|aging up|click up)\b/gi, 'advance to the next age')
       .replace(/\bvills?\b/gi, function (m) { return /s$/i.test(m) ? 'villagers' : 'villager'; })
-      .replace(/\bTCs?\b/g, 'town center').replace(/\beco\b/gi, 'economy').replace(/\bpop\b/gi, 'population')
+      .replace(/\bTCs?\b/g, 'town center').replace(/\beco\b/gi, 'economy').replace(/\bpop\b(?=\s*["“'])/gi, 'use').replace(/\bpop\b/gi, 'population')
+      .replace(/\bstarting\s+(\[\d+\])/gi, 'the first $1').replace(/\bmatch-?ups?\b/gi, 'opponent')
       .replace(/\bQueue\b/g, 'Train').replace(/\bqueue\b/g, 'train')
       .replace(/(\d)\s*f\s*\/\s*(\d+)\s*w\s*\/\s*(\d+)\s*g\b/gi, '$1 food / $2 wood / $3 gold')
       .replace(/\bremacro\b/gi, 'redistribute villagers').replace(/\bdrop[- ]off\b/gi, 'drop-off point');
@@ -207,7 +208,9 @@
     [/\bBogenschießstand\b/g, 'Schießstand'], [/\bBogenschiessstand\b/g, 'Schießstand'], [/\bStallungen\b/g, 'Ställe'],
     [/\bsollten Sie\b/g, 'solltest du'], [/\bSie sollten\b/g, 'Du solltest'], [/\bwenn Sie\b/g, 'wenn du'], [/\bWenn Sie\b/g, 'Wenn du'],
     [/\bkönnen Sie\b/g, 'kannst du'], [/\bSie können\b/g, 'Du kannst'], [/\bmüssen Sie\b/g, 'musst du'],
-    [/(^|[.:;!?]\s+)([A-ZÄÖÜ][a-zäöüß]+?)(?:e)?n Sie\b/g, function (_, a, v) { return a + v + 'e'; }]
+    [/\b(?:Gegner)?[Pp]aarung\b/g, 'Gegner'], [/\bStartwert\b/g, 'ersten'],
+    [/\bIhr\b/g, 'Dein'], [/\bIhre\b/g, 'Deine'], [/\bIhren\b/g, 'Deinen'], [/\bIhrem\b/g, 'Deinem'], [/\bIhrer\b/g, 'Deiner'],
+    [/\b([A-ZÄÖÜa-zäöüß][a-zäöüß]+?)e?n Sie\b/g, function (_, v) { return v + 'e'; }]
   ];
   function postDE(s) {
     POST.forEach(function (p) { s = s.replace(p[0], p[1]); });
