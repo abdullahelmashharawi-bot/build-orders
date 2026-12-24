@@ -4,6 +4,8 @@ os.makedirs(OUT, exist_ok=True)
 de = json.load(open(f'{SRC}/locales/de.json'))
 idx = json.load(open(f'{SRC}/civilizations/civs-index.json'))
 
+NAME_FIX = {'keshik': 'Keshig'}  # Grundname statt Stufen-Name
+
 def dn(sec, it):
     s = de.get(sec, {})
     for k in ((it.get('baseId'), it['id']) if sec == 'units' else (it['id'], it.get('baseId'))):
@@ -37,6 +39,8 @@ for abbr, c in idx.items():
             if t == 'b' and ('landmark' in cls or any('wonder' in x for x in cls)): e['lm'] = 1
             if 'oliveoil' in co and co.get('oliveoil'): e['o'] = co['oliveoil']
             items.append(e)
+    for x in items:
+        if x['id'] in NAME_FIX: x['n'] = NAME_FIX[x['id']]
     items.sort(key=lambda x: (x['t'], x['a'], x['n']))
     json.dump({'slug': slug, 'id': c['id'], 'name': cde, 'en': c['name'], 'items': items, 'pb': pb},
               open(f'{OUT}/{slug}.json', 'w'), ensure_ascii=False, separators=(',', ':'))

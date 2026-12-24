@@ -1,0 +1,223 @@
+[
+ {
+  "civ": "mongols",
+  "title": "Meta · 4:25 Feudal: Keshig + Doppel-Bogen (Team)",
+  "goal": "4:25 Feudal, Keshig jagen Dorfbewohner, ab 5:40 doppelt Bogenschützen – ~7:30 Angriff mit dem Team",
+  "data": {
+   "v": 2,
+   "start": [
+    6,
+    0,
+    0,
+    0
+   ],
+   "meta": {
+    "patch": "17.1",
+    "source": "https://aoe4guides.com/builds/JTP01adgLWNkZSKTXGyy",
+    "by": "Valdemar1902 (AoE4 Guides), angepasst fürs Team"
+   },
+   "rules": [
+    "DZ baut immer Dorfbewohner – Mongolen brauchen keine Häuser",
+    "Militärgebäude immer beim Obo aufbauen (doppelte Produktion)",
+    "Stein nur für doppelte Bogenschützen ausgeben, nicht für Keshig",
+    "Keshig jagen Dorfbewohner – nie in Speerkämpfer reiten"
+   ],
+   "checks": [
+    {
+     "t": 265,
+     "text": "Feudalzeit, ~18 Dorfbewohner, Stall steht beim Obo"
+    },
+    {
+     "t": 420,
+     "text": "~24 Dorfbewohner, Stall + Schießstand + Schmiede, Pfeil mit Stahlspitze läuft"
+    }
+   ],
+   "steps": [
+    {
+     "type": "section",
+     "text": "Dunkle Zeit"
+    },
+    {
+     "type": "text",
+     "t": 0,
+     "text": "Khan: Signalpfeil „Manöver“ (schneller laufen). 5 Dorfbewohner auf Schafe, Ger ans Gold packen, DZ am Holz entpacken"
+    },
+    {
+     "type": "build",
+     "item": "ovoo",
+     "text": "1 Dorfbewohner baut den Obo auf den Stein, danach Nahrung",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "t": 15,
+     "count": 2,
+     "to": "gold",
+     "text": "Sammelpunkt Gold"
+    },
+    {
+     "type": "vills",
+     "count": 4,
+     "to": "food",
+     "text": "Sammelpunkt Nahrung bis zum Aufstieg"
+    },
+    {
+     "type": "vills",
+     "count": 3,
+     "from": "food",
+     "to": "build"
+    },
+    {
+     "type": "age",
+     "t": 143,
+     "item": "the-silver-tree",
+     "text": "3 Dorfbewohner bauen den Silbernen Baum",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "t": 150,
+     "count": 3,
+     "to": "wood",
+     "text": "Sammelpunkt Holz bis 5 im Holz, dann wieder Nahrung"
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "from": "food",
+     "to": "wood"
+    },
+    {
+     "type": "build",
+     "t": 215,
+     "item": "stable",
+     "text": "bei 150 Holz – beim Obo aufbauen. Danach alle Holz-Dorfbewohner auf Nahrung",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "count": 5,
+     "from": "wood",
+     "to": "food"
+    },
+    {
+     "type": "vills",
+     "t": 250,
+     "count": 1,
+     "to": "food"
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "to": "wood",
+     "text": "sobald 11 auf Nahrung: Sammelpunkt Holz"
+    },
+    {
+     "type": "section",
+     "text": "Feudalzeit"
+    },
+    {
+     "type": "vills",
+     "t": 265,
+     "count": 3,
+     "from": "build",
+     "to": "gold",
+     "text": "die 3 Wahrzeichen-Bauer auf Gold"
+    },
+    {
+     "type": "train",
+     "t": 265,
+     "item": "keshik",
+     "text": "Keshig nonstop (einzeln, nicht doppelt) – Dorfbewohner beim Gegner jagen",
+     "key": true
+    },
+    {
+     "type": "vills",
+     "count": 2,
+     "to": "wood"
+    },
+    {
+     "type": "tech",
+     "item": "double-broadax",
+     "text": "am Ger – +15 % Holz, du brauchst viel Holz für Bogenschützen"
+    },
+    {
+     "type": "tech",
+     "item": "raid-bounty",
+     "text": "am Obo – +50 Nahrung & Gold für jedes Gebäude, das deine Keshig anzünden"
+    },
+    {
+     "type": "build",
+     "t": 340,
+     "item": "archery-range",
+     "text": "beim Obo – Bogenschützen ab jetzt doppelt und nonstop",
+     "key": true
+    },
+    {
+     "type": "train",
+     "item": "archer",
+     "text": "doppelt produzieren (kostet etwas Stein)"
+    },
+    {
+     "type": "build",
+     "item": "blacksmith",
+     "text": "beim Obo"
+    },
+    {
+     "type": "tech",
+     "item": "steeled-arrow",
+     "text": "+1 Fernkampfschaden – das wichtigste Upgrade für deine Bogenschützen"
+    },
+    {
+     "type": "vills",
+     "count": 4,
+     "to": "wood",
+     "text": "bis ~8 im Holz"
+    },
+    {
+     "type": "section",
+     "text": "Angriff"
+    },
+    {
+     "type": "text",
+     "t": 390,
+     "text": "Mitte (Pocket): Marktplatz + Händler bauen. Flanke: keine Händler – lieber mehr Keshig + Bogen"
+    },
+    {
+     "type": "text",
+     "t": 450,
+     "text": "~7:30: Sammelpunkt mit dem Team, mit Keshig + ~12 Bogenschützen gemeinsam angreifen",
+     "key": true
+    },
+    {
+     "type": "section",
+     "text": "Upgrades je nach Gegner"
+    },
+    {
+     "type": "tech",
+     "item": "iron-undermesh",
+     "text": "wenn der Gegner viele Bogenschützen/Armbrustschützen hat"
+    },
+    {
+     "type": "tech",
+     "item": "fitted-leatherwork",
+     "text": "wenn der Gegner Speerkämpfer, Waffenknechte oder Reiter auf dich schickt"
+    },
+    {
+     "type": "tech",
+     "item": "horticulture",
+     "text": "ab ~12 Dorfbewohnern auf Nahrung (Beeren/Weiden)"
+    },
+    {
+     "type": "tech",
+     "item": "specialized-pick",
+     "text": "ab ~8 Dorfbewohnern auf Gold"
+    },
+    {
+     "type": "text",
+     "text": "Ritterzeit etwa bei Minute 12–14, wenn es passt"
+    }
+   ]
+  }
+ }
+]
