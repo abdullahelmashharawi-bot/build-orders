@@ -11,14 +11,16 @@
     mac: 'macedonian', mal: 'malians', mon: 'mongols', dra: 'orderofthedragon', ood: 'orderofthedragon', ott: 'ottomans',
     rus: 'rus', sco: 'scots', sen: 'sengoku', kte: 'templar', tem: 'templar', tug: 'tughlaq', vik: 'vikings', zxl: 'zhuxi'
   };
-  // Bilder, die keine Gebäude/Einheiten sind
+  // Bilder, die keine Gebäude/Einheiten sind: [englisch für die Übersetzung, deutsch wie im Spiel]
   var WORDS = {
-    food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein', sheep: 'Schafe', deer: 'Hirsche', boar: 'Eber',
-    berry: 'Beeren', berries: 'Beeren', berrybush: 'Beeren', bush: 'Beeren', fish: 'Fisch', shorefish: 'Uferfische',
-    hunt: 'Jagd', relic: 'Reliquie', relics: 'Reliquie', olive: 'Oliven', time: 'Zeit', population: 'Bevölkerung',
-    house: 'Haus', villager: 'Vill', villagers: 'Vills', worker: 'Vill', repair: 'Reparieren', rally: 'Sammelpunkt',
-    'age-1': 'Dunkle Zeit', 'age-2': 'Feudalzeit', 'age-3': 'Ritterzeit', 'age-4': 'Imperialzeit',
-    'dark-age': 'Dunkle Zeit', 'feudal-age': 'Feudalzeit', 'castle-age': 'Ritterzeit', 'imperial-age': 'Imperialzeit'
+    food: ['food', 'Nahrung'], wood: ['wood', 'Holz'], gold: ['gold', 'Gold'], stone: ['stone', 'Stein'],
+    sheep: ['sheep', 'Schafe'], deer: ['deer', 'Hirsche'], boar: ['boar', 'Eber'], berry: ['berries', 'Beeren'],
+    berries: ['berries', 'Beeren'], berrybush: ['berries', 'Beeren'], bush: ['berries', 'Beeren'], fish: ['fish', 'Fische'],
+    shorefish: ['shore fish', 'Uferfische'], hunt: ['hunt', 'Jagd'], relic: ['relic', 'Reliquie'], relics: ['relics', 'Reliquien'],
+    olive: ['olive oil', 'Olivenöl'], oliveoil: ['olive oil', 'Olivenöl'], time: ['time', 'Zeit'], population: ['population', 'Bevölkerung'],
+    villager: ['villagers', 'Dorfbewohner'], villagers: ['villagers', 'Dorfbewohner'], worker: ['villagers', 'Dorfbewohner'],
+    repair: ['repair', 'Reparieren'], rally: ['rally point', 'Sammelpunkt'], tree: ['wood', 'Holz'], trees: ['wood', 'Holz'],
+    'age-1': ['Dark Age', 'Dunkle Zeit'], 'age-2': ['Feudal Age', 'Feudalzeit'], 'age-3': ['Castle Age', 'Ritterzeit'], 'age-4': ['Imperial Age', 'Imperialzeit']
   };
 
   function slug(s) {
@@ -68,14 +70,20 @@
     return idx;
   }
   function lookup(path, civ) {
-    var idx = itemIndex(civ), v = variants(baseKey(path));
+    var idx = itemIndex(civ), key = baseKey(path), v = variants(key);
+    // Zivilisations-Anhang abschneiden: villager-mongols → villager
+    var parts = key.split('-');
+    for (var p = parts.length - 1; p >= 1; p--) v = v.concat(variants(parts.slice(0, p).join('-')));
+    var m = key.match(/^age-?([1-4])$|^(dark|feudal|castle|imperial)-age$/);
+    if (m) { var w = WORDS['age-' + (m[1] || { dark: 1, feudal: 2, castle: 3, imperial: 4 }[m[2]])]; return { en: w[0], de: w[1], age: true }; }
     for (var i = 0; i < v.length; i++) {
-      if (/^(resource-)?(food|wood|gold|stone)$/.test(v[i]) || WORDS[v[i]] && !idx[v[i]]) return { word: WORDS[v[i].replace(/^resource-/, '')] || WORDS[v[i]] };
+      var k = v[i].replace(/^resource-/, '');
+      if (WORDS[k] && (k !== 'villager' || true) && (!idx[k] || k === 'villager' || k === 'villagers')) return { en: WORDS[k][0], de: WORDS[k][1] };
       if (idx[v[i]]) return { item: idx[v[i]] };
     }
-    var m = baseKey(path).match(/age-?([1-4])|(dark|feudal|castle|imperial)-age/);
-    if (m) return { word: WORDS['age-' + (m[1] || { dark: 1, feudal: 2, castle: 3, imperial: 4 }[m[2]])], age: true };
-    return { word: v[v.length - 1].replace(/-/g, ' ') };
+    if (/tree|wood|forest/.test(key)) return { en: 'wood', de: 'Holz' };
+    var word = v[0].replace(/-/g, ' ');
+    return { en: word, de: word };
   }
 
   var SKIP_EN = { villager: 1, keep: 1 };
@@ -94,25 +102,27 @@
     return civ._en;
   }
 
-  // Notiz-Zeile: @bild@ → deutscher Name, gefundene Objekte merken
-  function convertNote(note, civ) {
+  // Notiz-Zeile vorbereiten: Gebäude/Einheiten → Platzhalter [n] (deutscher Name kommt später), Ressourcen → englisches Wort
+  function prepNote(note, civ) {
     var found = [], ageIcon = false, names = [];
-    var tokText = String(note).replace(/@([^@]+)@/g, function (_, p) {
-      var r = lookup(p, civ), name;
+    var txt = String(note).replace(/@([^@]+)@/g, function (_, p) {
+      var r = lookup(p, civ);
       if (r.age) ageIcon = true;
-      if (r.item) { found.push(r.item); name = r.item.n; } else name = r.word || '';
-      names.push(name);
-      return ' ⟦' + (names.length - 1) + '⟧ ';
-    }).replace(/\s{2,}/g, ' ').trim();
-    // englische Namen von Gebäuden/Einheiten/Techs im Fließtext → deutscher Name
-    englishNames(civ).forEach(function (en) {
-      tokText = tokText.replace(en.re, function () { names.push(en.item.n); return '⟦' + (names.length - 1) + '⟧'; });
+      if (r.item) { found.push(r.item); names.push(cleanName(r.item.n)); return ' [' + (names.length - 1) + '] '; }
+      return ' ' + r.en + ' ';
     });
-    function fill(s) { return s.replace(/⟦(\d+)⟧/g, function (_, i) { return names[+i]; }); }
-    var de = window.TRANSLATE ? window.TRANSLATE.en2de(tokText) : tokText;
-    var text = fill(de).replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-    var en = fill(tokText).replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-    return { text: text, en: en, items: found, ageIcon: ageIcon, raw: String(note) };
+    // englische Namen von Gebäuden/Einheiten/Techs im Fließtext → Platzhalter
+    englishNames(civ).forEach(function (en) {
+      txt = txt.replace(en.re, function () { names.push(cleanName(en.item.n)); return '[' + (names.length - 1) + ']'; });
+    });
+    txt = txt.replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,"']+|[\s,"']+$/g, '').trim();
+    return { tok: txt, names: names, items: found, ageIcon: ageIcon, raw: String(note) };
+  }
+  // Stufen-Vorsilben weg: „Veteranen-Keshig“ → „Keshig“
+  function cleanName(n) { return String(n).replace(/^(Erprobte[rn]?|Veteranen|Elite|Früher?)[- ]/, ''); }
+  function fillNames(s, names) {
+    return s.replace(/\[\s*(\d+)\s*\]/g, function (_, i) { return names[+i] != null ? names[+i] : ''; })
+      .replace(/\s+([.,;:!?)])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
 
   function num(v) {
@@ -129,7 +139,7 @@
   function stepFromNote(c) {
     var first = c.items[0];
     var lm = c.items.filter(function (x) { return x.lm; })[0];
-    if (/\b(age up|aging up|age-up|advance to|click up|go up)\b/i.test(c.raw) || (c.ageIcon && /\bup\b/i.test(c.raw))) {
+    if (/^\W*(?:\d+:\d+\s*)?(age up|aging up|age-up|advance to|advance|click up|go up)\b/i.test(c.raw.replace(/@[^@]+@/g, '')) || /\bage up (with|using|via)\b/i.test(c.raw)) {
       return { type: 'age', item: lm ? lm.id : undefined, text: c.text };
     }
     if (first) {
@@ -137,6 +147,7 @@
       var m = lead.match(/^(build|place|make|construct|train|queue|produce|make|research|get|click)\s+(\d+)?\s*x?\s*@/i);
       if (m) {
         var verb = m[1].toLowerCase(), n = m[2] ? +m[2] : 1;
+        var mx = lead.match(/@\s*x\s*(\d+)/i); if (!m[2] && mx) n = +mx[1];
         var t = first.t === 'b' ? 'build' : first.t === 'u' ? 'train' : 'tech';
         if (/research|get|click/.test(verb) && first.t !== 't') t = first.t === 'u' ? 'train' : 'build';
         if (first.lm) return { type: 'age', item: first.id, text: c.text };
@@ -194,16 +205,31 @@
   }
 
   // j: Overlay-JSON, civ: geladene Civ-Daten → { title, goal, data }
-  function convert(j, civ) {
+  function convert(j, civ, onProgress) {
+    var prepped = j.build_order.map(function (st) {
+      return (Array.isArray(st.notes) ? st.notes : st.notes ? [st.notes] : []).map(function (n) { return prepNote(n, civ); }).filter(function (c) { return c.tok; });
+    });
+    var all = []; prepped.forEach(function (l) { l.forEach(function (c) { all.push(c); }); });
+    return window.TRANSLATE.translateMany(all.map(function (c) { return c.tok; }), onProgress).then(function (res) {
+      all.forEach(function (c, i) { c.text = fillNames(res.texts[i], c.names); c.en = fillNames(c.tok, c.names); });
+      var out = build(j, prepped);
+      out.online = res.online; out.offline = res.offline;
+      return out;
+    });
+  }
+
+  function build(j, prepped) {
     var steps = [], bo = j.build_order;
     var r0 = resOf(bo[0]);
     var start = RES.map(function (k) { return r0[k] || 0; });
     var startSum = start[0] + start[1] + start[2] + start[3];
     var vc0 = num(bo[0].villager_count);
-    // Bauarbeiter am Start zählen wir zu Essen (gehen danach meist auf Schafe)
+    // Bauarbeiter am Start zählen wir zu Nahrung (gehen danach meist auf Schafe)
     if (r0.build) start[0] += r0.build;
     if (startSum + (r0.build || 0) === 0) start = [vc0 || 6, 0, 0, 0];
-    var prev = { food: start[0], wood: start[1], gold: start[2], stone: start[3], build: 0 };
+    var prev = { food: (r0.food || 0), wood: start[1], gold: start[2], stone: start[3], build: (r0.build || 0) };
+    if (startSum + (r0.build || 0) === 0) prev.food = start[0];
+    var buildInFood = r0.build || 0; // Start-Bauarbeiter stecken in der Anzeige bei Nahrung
     var prevVc = start[0] + start[1] + start[2] + start[3];
     var age = 1, ageStepSinceSection = false;
     bo.forEach(function (st, i) {
@@ -216,8 +242,7 @@
         steps.push({ type: 'section', text: G.AGE_DE[1] });
       }
       var t = G.parseTime(st.time);
-      var notes = (Array.isArray(st.notes) ? st.notes : st.notes ? [st.notes] : []).map(function (n) { return convertNote(n, civ); })
-        .filter(function (c) { return c.text; });
+      var notes = prepped[i].filter(function (c) { return c.text; });
       notes.forEach(function (c, k) {
         var s = stepFromNote(c);
         if (s.type === 'age') ageStepSinceSection = true;
@@ -229,6 +254,9 @@
       if (!notes.length && t != null) steps.push({ type: 'text', t: t, text: 'Weiter so' });
       if (i === 0) return; // Startverteilung steckt schon in „start“
       var r = resOf(st), cur = {};
+      // Schritt ohne Angaben (alles 0 / -1) → Verteilung nicht ändern
+      var vcRaw = +st.villager_count, rsum = (r.food || 0) + (r.wood || 0) + (r.gold || 0) + (r.stone || 0) + (r.build || 0);
+      if (!(vcRaw > 0) && rsum === 0) return;
       RES.concat('build').forEach(function (k) { cur[k] = r[k] != null ? r[k] : (k === 'build' ? 0 : prev[k]); });
       var vc = num(st.villager_count), sumPrev = 0, sumCur = 0;
       RES.concat('build').forEach(function (k) { sumPrev += prev[k]; sumCur += cur[k]; });
@@ -236,7 +264,16 @@
       var newV = vc != null ? vc - prevVc : sumCur - sumPrev;
       if (newV < 0) newV = 0;
       var vs = villSteps(prev, cur, newV);
-      vs.forEach(function (v) { steps.push(v); });
+      vs.forEach(function (v) {
+        if (v.from === 'build' && buildInFood > 0) {
+          var n = Math.min(v.count, buildInFood); buildInFood -= n;
+          if (v.to === 'food') { if (n < v.count) steps.push({ type: 'vills', count: v.count - n, from: 'build', to: 'food' }); return; }
+          steps.push({ type: 'vills', count: n, from: 'food', to: v.to });
+          if (n < v.count) steps.push({ type: 'vills', count: v.count - n, from: 'build', to: v.to });
+          return;
+        }
+        steps.push(v);
+      });
       cur.build += vs.left || 0;
       prev = cur;
       prevVc = vc != null ? vc : prevVc + newV;
@@ -252,5 +289,5 @@
     };
   }
 
-  window.IMPORTER = { parseInput: parseInput, findCiv: findCiv, convert: convert, _lookup: lookup };
+  window.IMPORTER = { parseInput: parseInput, findCiv: findCiv, convert: convert, _lookup: lookup, _prep: prepNote };
 })();

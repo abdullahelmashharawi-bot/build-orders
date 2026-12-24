@@ -46,9 +46,9 @@
     queued: 'in Auftrag', done: 'fertig', ready: 'bereit', finished: 'fertig', complete: 'fertig', completed: 'fertig', started: 'gestartet',
     wounded: 'verwundete', damaged: 'beschädigte', full: 'voll', empty: 'leer', open: 'offen', no: 'keine', not: 'nicht', any: 'irgendwelche',
     // Spielbegriffe
-    villager: 'Vill', villagers: 'Vills', vill: 'Vill', vills: 'Vills', vil: 'Vill', vils: 'Vills', worker: 'Vill', workers: 'Vills',
+    villager: 'Dorfbewohner', villagers: 'Dorfbewohner', vill: 'Dorfbewohner', vills: 'Dorfbewohner', vil: 'Dorfbewohner', vils: 'Dorfbewohner', worker: 'Dorfbewohner', workers: 'Dorfbewohner',
     tc: 'DZ', 'town center': 'DZ', builder: 'Bauarbeiter', builders: 'Bauarbeiter',
-    food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein', sheep: 'Schafe', deer: 'Hirsche', boar: 'Eber', boars: 'Eber',
+    food: 'Nahrung', wood: 'Holz', gold: 'Gold', stone: 'Stein', sheep: 'Schafe', deer: 'Hirsche', boar: 'Eber', boars: 'Eber',
     berries: 'Beeren', berry: 'Beeren', bushes: 'Büsche', fish: 'Fisch', shore: 'Ufer', hunt: 'Jagd', relic: 'Reliquie', relics: 'Reliquien',
     farm: 'Feld', farms: 'Felder', house: 'Haus', houses: 'Häuser', tree: 'Baum', trees: 'Bäume', forest: 'Wald', woodline: 'Waldrand',
     straggler: 'Einzelbaum', stragglers: 'Einzelbäume', resources: 'Rohstoffe', resource: 'Rohstoff', res: 'Rohstoffe', bank: 'Lager',
@@ -173,5 +173,95 @@
     return out.replace(/\s+([,.:;!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
 
-  window.TRANSLATE = { en2de: en2de };
+  // ---------- Online-Übersetzung (MyMemory, kostenlos, ohne Konto) mit Spielbegriffen ----------
+  var MM = 'https://api.mymemory.translated.net/get?langpair=en|de&q=';
+  var cache = {};
+  try { cache = JSON.parse(localStorage.getItem('bo.tr') || '{}'); } catch (e) { cache = {}; }
+  function saveCache() {
+    try {
+      var keys = Object.keys(cache);
+      if (keys.length > 600) keys.slice(0, keys.length - 600).forEach(function (k) { delete cache[k]; });
+      localStorage.setItem('bo.tr', JSON.stringify(cache));
+    } catch (e) {}
+  }
+
+  // Spieler-Slang → normales Englisch, damit die Übersetzung es versteht
+  function preEN(s) {
+    return s
+      .replace(/\bage[- ]?up (?:villagers?|vills?)\b/gi, 'villagers that built the landmark')
+      .replace(/\b(?:age[- ]?up|aging up|click up)\b/gi, 'advance to the next age')
+      .replace(/\bvills?\b/gi, function (m) { return /s$/i.test(m) ? 'villagers' : 'villager'; })
+      .replace(/\bTCs?\b/g, 'town center').replace(/\beco\b/gi, 'economy').replace(/\bpop\b/gi, 'population')
+      .replace(/\bQueue\b/g, 'Train').replace(/\bqueue\b/g, 'train')
+      .replace(/(\d)\s*f\s*\/\s*(\d+)\s*w\s*\/\s*(\d+)\s*g\b/gi, '$1 food / $2 wood / $3 gold')
+      .replace(/\bremacro\b/gi, 'redistribute villagers').replace(/\bdrop[- ]off\b/gi, 'drop-off point');
+  }
+  // Nachbearbeitung: Begriffe wie im Spiel, Du statt Sie
+  var POST = [
+    [/\bRallye(?:punkt)?s?\b/g, 'Sammelpunkt'], [/\bKundgebung(?:spunkt)?\b/g, 'Sammelpunkt'], [/\bStadtzentr(?:um|en)\b/g, 'Dorfzentrum'],
+    [/\bRathaus\b/g, 'Dorfzentrum'], [/\bLebensmittel\b/g, 'Nahrung'], [/\bEssen\b/g, 'Nahrung'],
+    [/\bHolzfäller-?Dorfbewohner\b/g, 'Holz-Dorfbewohner'], [/\bHolzdorfbewohner\b/g, 'Holz-Dorfbewohner'], [/\bGolddorfbewohner\b/g, 'Gold-Dorfbewohner'],
+    [/\bSchafdorfbewohner\b/g, 'Schaf-Dorfbewohner'], [/\bAbgabestelle\b/g, 'Abgabestelle'], [/\bMakro\b/g, 'Verteilung'],
+    [/\bfeudale(?:n|s)? Zeitalter\b/gi, 'Feudalzeit'], [/\bFeudalzeitalter\b/g, 'Feudalzeit'], [/\bBurgzeit(?:alter)?\b/g, 'Ritterzeit'],
+    [/\bSchlosszeit(?:alter)?\b/g, 'Ritterzeit'], [/\bkaiserliche(?:n|s)? Zeitalter\b/gi, 'Imperialzeit'], [/\bdunkle(?:n|s)? Zeitalter\b/gi, 'Dunkle Zeit'],
+    [/\bBogenschießstand\b/g, 'Schießstand'], [/\bBogenschiessstand\b/g, 'Schießstand'], [/\bStallungen\b/g, 'Ställe'],
+    [/\bsollten Sie\b/g, 'solltest du'], [/\bSie sollten\b/g, 'Du solltest'], [/\bwenn Sie\b/g, 'wenn du'], [/\bWenn Sie\b/g, 'Wenn du'],
+    [/\bkönnen Sie\b/g, 'kannst du'], [/\bSie können\b/g, 'Du kannst'], [/\bmüssen Sie\b/g, 'musst du'],
+    [/(^|[.:;!?]\s+)([A-ZÄÖÜ][a-zäöüß]+?)(?:e)?n Sie\b/g, function (_, a, v) { return a + v + 'e'; }]
+  ];
+  function postDE(s) {
+    POST.forEach(function (p) { s = s.replace(p[0], p[1]); });
+    return s.replace(/\s{2,}/g, ' ').trim();
+  }
+  function bad(t) { return !t || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID|PLEASE SELECT/i.test(t); }
+
+  function chunks(s) {
+    if (s.length <= 450) return [s];
+    var out = [], cur = '';
+    s.split(/(?<=[.;!?])\s+/).forEach(function (p) {
+      if ((cur + ' ' + p).length > 450 && cur) { out.push(cur); cur = p; } else cur = cur ? cur + ' ' + p : p;
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+  function mm(q) {
+    if (cache[q]) return Promise.resolve(cache[q]);
+    var ctl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
+    return fetch(MM + encodeURIComponent(q), ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
+      clearTimeout(to);
+      var t = j && j.responseData && j.responseData.translatedText;
+      if (j.responseStatus != 200 || bad(t)) throw new Error('quota');
+      // Platzhalter müssen erhalten bleiben
+      var need = q.match(/\[\d+\]/g) || [], got = t.match(/\[\s*\d+\s*\]/g) || [];
+      if (got.length < need.length) throw new Error('placeholder');
+      cache[q] = t; return t;
+    });
+  }
+  function offline(s) {
+    var tok = s.replace(/\[(\d+)\]/g, '⟦$1⟧');
+    return en2de(tok).replace(/⟦(\d+)⟧/g, '[$1]');
+  }
+  function one(s) {
+    var pre = preEN(s), parts = chunks(pre);
+    return Promise.all(parts.map(mm)).then(function (r) { return { t: postDE(r.join(' ')), on: true }; })
+      .catch(function () { return { t: postDE(offline(s)), on: false }; });
+  }
+  // Liste übersetzen, max. 3 gleichzeitig
+  function translateMany(list, onProgress) {
+    var res = new Array(list.length), i = 0, done = 0, online = 0, off = 0, failRun = 0;
+    function next() {
+      if (i >= list.length) return Promise.resolve();
+      var k = i++;
+      var p = failRun >= 3 ? Promise.resolve({ t: postDE(offline(list[k])), on: false }) : one(list[k]);
+      return p.then(function (r) {
+        res[k] = r.t; if (r.on) { online++; failRun = 0; } else { off++; failRun++; }
+        done++; if (onProgress) onProgress(done, list.length);
+        return next();
+      });
+    }
+    return Promise.all([next(), next(), next()]).then(function () { saveCache(); return { texts: res, online: online, offline: off }; });
+  }
+
+  window.TRANSLATE = { en2de: en2de, translateMany: translateMany, _pre: preEN, _post: postDE };
 })();

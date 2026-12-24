@@ -286,7 +286,7 @@
         return '<div class="rule"><div class="rt">' + ic('house') + 'Regel ' + (i + 1) + '</div><div class="rx">' + esc(t) + '</div></div>';
       }).join('') + (b.goal ? '<div class="rule"><div class="rt">' + ic('target') + 'Ziel</div><div class="rx">' + esc(b.goal) + '</div></div>' : '') + '</div>';
     }
-    h += '<div class="legend"><span><span class="chip f">E</span>Essen</span><span><span class="chip w">H</span>Holz</span><span><span class="chip g">G</span>Gold</span>' +
+    h += '<div class="legend"><span><span class="chip f">N</span>Nahrung</span><span><span class="chip w">H</span>Holz</span><span><span class="chip g">G</span>Gold</span>' +
       (stone ? '<span><span class="chip s">S</span>Stein</span>' : '') + '<span>Zeile antippen = abhaken · ▶ startet die Runde</span></div>';
 
     h += '<div class="civ-head">Alle Schritte</div>';
@@ -575,8 +575,8 @@
     }).join('') + '</select></label>';
     h += '<label class="field"><span>Name des Builds</span><input type="text" id="title" maxlength="80" value="' + esc(w.title) + '" placeholder="z. B. Fast Castle Boom"></label>';
     h += '<label class="field"><span>Ziel (optional)</span><input type="text" id="goal" value="' + esc(w.goal) + '" placeholder="z. B. ~9:30: 25 Einheiten + 3 Rammen"></label>';
-    h += '<div class="field"><span>Start-Vills (Essen / Holz / Gold / Stein)</span><div class="start4">' +
-      ['Essen', 'Holz', 'Gold', 'Stein'].map(function (n, i) {
+    h += '<div class="field"><span>Start-Vills (Nahrung / Holz / Gold / Stein)</span><div class="start4">' +
+      ['Nahrung', 'Holz', 'Gold', 'Stein'].map(function (n, i) {
         return '<input type="number" min="0" max="20" inputmode="numeric" data-start="' + i + '" value="' + (w.data.start[i] || 0) + '" aria-label="' + n + '">';
       }).join('') + '</div></div>';
     h += '<div class="civ-head" style="display:flex;align-items:center;justify-content:space-between">Schritte <span id="cnt"></span></div>';
@@ -817,7 +817,7 @@
       sync();
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       openSheet('<h3>Schnelleingabe</h3><div class="hint">Schreib oder sprich, eine Anweisung pro Zeile bzw. mit „dann“ getrennt. Beispiele:<br>' +
-        '<i>„nach 10 Sekunden 2 Vills auf Holz“, „bei 1:00 Haus bauen“, „bei Minute 3 Aufstieg“, „3 Vills von Essen auf Gold“, „Schmiede bauen dann Pfeil mit Stahlspitze“</i></div>' +
+        '<i>„nach 10 Sekunden 2 Vills auf Holz“, „bei 1:00 Haus bauen“, „bei Minute 3 Aufstieg“, „3 Vills von Nahrung auf Gold“, „Schmiede bauen dann Pfeil mit Stahlspitze“</i></div>' +
         '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><textarea id="qtext" style="min-height:140px;flex:1" placeholder="Hier schreiben oder 🎤 drücken"></textarea>' +
         (SR ? '<button class="mic" id="micBtn" aria-label="Sprechen">' + ic('mic') + '</button>' : '') + '</div>' +
         (SR ? '' : '<div class="hint" style="margin-top:6px">Tipp: Dein Browser kann hier nicht direkt zuhören – nimm das Mikrofon auf der Handy-Tastatur.</div>') +
@@ -884,15 +884,20 @@
             var slugGuess = IMPORTER.findCiv(j.civilization || j.civ, civs);
             var chosen = slugGuess || w.civ;
             function show(slugNow) {
+              prev.innerHTML = '<div class="loading" id="impProg">Übersetze ins Deutsche…</div>';
+              var cc;
               G.loadCiv(slugNow).then(function (c) {
-                var res = IMPORTER.convert(j, c);
+                cc = c;
+                return IMPORTER.convert(j, c, function (d, n) { var el = sh.querySelector('#impProg'); if (el) el.textContent = 'Übersetze ins Deutsche… ' + d + ' / ' + n; });
+              }).then(function (res) {
+                var c = cc;
                 var tmp = { data: res.data };
                 var calc = G.compute(tmp, c);
                 var unknown = res.data.steps.filter(function (s) { return s.item && !c.byId[s.item]; }).length;
                 prev.innerHTML = '<label class="field"><span>Zivilisation' + (slugGuess ? '' : ' – bitte auswählen, nicht erkannt: „' + esc(String(j.civilization || '?')) + '“') + '</span><select id="impCiv">' +
                   civs.map(function (x) { return '<option value="' + x.slug + '"' + (x.slug === slugNow ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
                   '<div class="hint"><b>' + esc(res.title) + '</b>' + (j.author ? ' · von ' + esc(String(j.author)) : '') + '<br>' + calc.count + ' Schritte erkannt' +
-                  (unknown ? ' · ' + unknown + ' ⚠️ unbekannt' : '') + '. Texte werden automatisch ins Deutsche übersetzt (Spielwörterbuch) – seltene Wörter können englisch bleiben.</div>' +
+                  (unknown ? ' · ' + unknown + ' ⚠️ unbekannt' : '') + '. ' + (res.offline ? (res.online ? 'Ein Teil' : 'Alles') + ' wurde nur mit dem Offline-Wörterbuch übersetzt (keine Verbindung oder Tageslimit erreicht) – später nochmal einfügen für eine bessere Übersetzung.' : 'Texte sind ins Deutsche übersetzt, Namen wie im Spiel.') + '</div>' +
                   calc.rows.slice(0, 8).map(function (r) {
                     if (r.section) return '<div class="estep sec"><span class="em"><b>' + esc(r.step.text) + '</b></span></div>';
                     return '<div class="estep"><span class="et">' + (r.t != null ? G.fmt(r.t) : '–') + '</span>' + typeIcon(r) +
@@ -1003,10 +1008,10 @@
     if (villRows.length) {
       var lastV = villRows[villRows.length - 1];
       if (lastV.d > 30) tips.push('<b>Vill-Produktion:</b> Bei „' + esc(lastV.s.label) + '“ warst du ' + Math.round(lastV.d) + ' Sek. hinter einem DZ, das ohne Pause Vills baut. ' +
-        'Das heißt, dein DZ stand zwischendurch still. Tipp: 2 Vills in die Warteschlange legen und Essen im Blick behalten.');
+        'Das heißt, dein DZ stand zwischendurch still. Tipp: 2 Vills in die Warteschlange legen und Nahrung im Blick behalten.');
     }
     lates.filter(function (x) { return x.s.type === 'age' && x.d > 20; }).forEach(function (x) {
-      tips.push('<b>Aufstieg ' + Math.round(x.d) + ' Sek. zu spät.</b> Meistens fehlt Essen oder Gold – früher Vills dorthin schicken.');
+      tips.push('<b>Aufstieg ' + Math.round(x.d) + ' Sek. zu spät.</b> Meistens fehlt Nahrung oder Gold – früher Vills dorthin schicken.');
     });
     var worst = lates.filter(function (x) { return x.d > 45 && x.s.type !== 'vills'; }).sort(function (a, b) { return b.d - a.d; }).slice(0, 3);
     worst.forEach(function (x) { tips.push('<b>' + esc(x.s.text) + ':</b> ' + Math.round(x.d) + ' Sek. zu spät.'); });
@@ -1161,7 +1166,7 @@
   var NICE = [
     [/^ram(_\d)?$/, 'Rammbock'], [/^siege_tower/, 'Belagerungsturm'], [/^tree_fell_rate/, 'Schneller Bäume fällen'],
     [/^wood_gather_(\d)/, 'Holz-Upgrade $1'], [/^gold_gather_(\d)/, 'Gold-Upgrade $1'], [/^stone_gather_(\d)/, 'Stein-Upgrade $1'],
-    [/^food_gather_(\d)|^farm_gather_(\d)/, 'Essen-Upgrade'], [/^hunt/, 'Jagd-Upgrade'], [/^wheelbarrow/, 'Schubkarre'],
+    [/^food_gather_(\d)|^farm_gather_(\d)/, 'Nahrungs-Upgrade'], [/^hunt/, 'Jagd-Upgrade'], [/^wheelbarrow/, 'Schubkarre'],
     [/^ranged_damage/, 'Fernkampf-Schaden'], [/^ranged_armor/, 'Fernkampf-Rüstung'], [/^melee_damage/, 'Nahkampf-Schaden'], [/^melee_armor/, 'Nahkampf-Rüstung'],
     [/landmark_?(.*)/, 'Wahrzeichen $1']
   ];

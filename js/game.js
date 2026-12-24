@@ -3,8 +3,8 @@
   'use strict';
   var ICON_BASE = 'https://data.aoe4world.com/images/';
   var RES = ['food', 'wood', 'gold', 'stone'];
-  var RES_DE = { food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein' };
-  var WHO_DE = { food: 'Essen', wood: 'Holz', gold: 'Gold', stone: 'Stein', build: 'Bauen' };
+  var RES_DE = { food: 'Nahrung', wood: 'Holz', gold: 'Gold', stone: 'Stein' };
+  var WHO_DE = { food: 'Nahrung', wood: 'Holz', gold: 'Gold', stone: 'Stein', build: 'Bauen' };
   var AGE_DE = { 1: 'Dunkle Zeit', 2: 'Feudalzeit', 3: 'Ritterzeit', 4: 'Imperialzeit' };
   var TYPE_DE = { vills: 'Vills', build: 'Bauen', train: 'Ausbilden', tech: 'Forschen', age: 'Aufstieg', text: 'Info', section: 'Abschnitt' };
 
